@@ -3,6 +3,11 @@ package com.fitroutine.app;
 import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -15,13 +20,18 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.Toast;
+import org.json.JSONObject;
 import java.io.OutputStream;
 
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements SensorEventListener {
     private static final int PICK = 1, SAVE = 2;
     private WebView web;
     private ValueCallback<Uri[]> picker;
     private String backup;
+    private SensorManager sensorMgr;
+    private Sensor accel;
+    private boolean shaking = false;
+    private long lastShakeMs = 0;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -61,13 +71,68 @@ public class MainActivity extends Activity {
 
         ReminderReceiver.createChannel((NotificationManager) getSystemService(NOTIFICATION_SERVICE));
         if (Build.VERSION.SDK_INT >= 33) askNotifications();
+        sensorMgr = (SensorManager) getSystemService(SENSOR_SERVICE);
+        if (sensorMgr != null) accel = sensorMgr.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (AlarmService.isRinging()) AlarmService.stop(this);
+        if (AlarmService.isRinging()) {
+            SharedPreferences p = getSharedPreferences("reminders", MODE_PRIVATE);
+            boolean hasMission = p.getBoolean("noStop", true)
+                    || p.getBoolean("shake", true)
+                    || p.getBoolean("math", true)
+                    || p.getBoolean("hold", true);
+            if (!hasMission) {
+                AlarmService.stop(this);
+            } else {
+                notifyAlarmState(true, AlarmService.getCurrentTitle());
+            }
+        } else {
+            notifyAlarmState(false, "");
+        }
     }
+
+    @Override
+    protected void onPause() {
+        stopShakeListener();
+        super.onPause();
+    }
+
+    private void notifyAlarmState(boolean ringing, String title) {
+        if (web == null) return;
+        String js = "window.onAlarmState&&window.onAlarmState(" + ringing + "," + JSONObject.quote(title == null ? "" : title) + ")";
+        web.post(() -> web.evaluateJavascript(js, null));
+    }
+
+    private void startShakeListener() {
+        if (shaking || sensorMgr == null || accel == null) return;
+        shaking = sensorMgr.registerListener(this, accel, SensorManager.SENSOR_DELAY_UI);
+    }
+
+    private void stopShakeListener() {
+        if (!shaking || sensorMgr == null) return;
+        sensorMgr.unregisterListener(this);
+        shaking = false;
+    }
+
+    @Override
+    public void onSensorChanged(SensorEvent event) {
+        if (!shaking || event.values.length < 3) return;
+        double mag = Math.sqrt(event.values[0] * event.values[0]
+                + event.values[1] * event.values[1]
+                + event.values[2] * event.values[2]);
+        double delta = Math.abs(mag - SensorManager.GRAVITY_EARTH);
+        long now = System.currentTimeMillis();
+        if (delta > 5.0 && now - lastShakeMs > 300) {
+            lastShakeMs = now;
+            if (web != null) web.post(() -> web.evaluateJavascript("window.onShakeStep&&window.onShakeStep()", null));
+        }
+    }
+
+    @Override
+    public void onAccuracyChanged(Sensor sensor, int accuracy) { }
 
     /** Activity.requestPermissions exists from Android 6. */
     private void askNotifications() {
@@ -104,6 +169,43 @@ public class MainActivity extends Activity {
         public void setAlarmMode(boolean enabled) {
             getApplicationContext().getSharedPreferences("reminders", MODE_PRIVATE)
                     .edit().putBoolean("alarmMode", enabled).apply();
+        }
+
+        @JavascriptInterface
+        public void setMissionConfig(boolean noStop, boolean shake, boolean math, boolean hold, boolean nag) {
+            getApplicationContext().getSharedPreferences("reminders", MODE_PRIVATE).edit()
+                    .putBoolean("noStop", noStop)
+                    .putBoolean("shake", shake)
+                    .putBoolean("math", math)
+                    .putBoolean("hold", hold)
+                    .putBoolean("nag", nag)
+                    .apply();
+        }
+
+        @JavascriptInterface
+        public boolean isAlarmRinging() {
+            return AlarmService.isRinging();
+        }
+
+        @JavascriptInterface
+        public String getAlarmTitle() {
+            return AlarmService.getCurrentTitle();
+        }
+
+        @JavascriptInterface
+        public void stopAlarm() {
+            runOnUiThread(() -> stopShakeListener());
+            AlarmService.stop(getApplicationContext());
+        }
+
+        @JavascriptInterface
+        public void startShake() {
+            runOnUiThread(() -> startShakeListener());
+        }
+
+        @JavascriptInterface
+        public void stopShake() {
+            runOnUiThread(() -> stopShakeListener());
         }
 
         @JavascriptInterface

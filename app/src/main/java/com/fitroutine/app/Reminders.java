@@ -12,6 +12,7 @@ import org.json.JSONObject;
 final class Reminders {
     private static final int IMMUTABLE = 0x04000000; // PendingIntent.FLAG_IMMUTABLE
     static final int TEST_ID = 10000;
+    static final int NAG_ID = 10001;
 
     static synchronized void replace(Context c, String json) {
         SharedPreferences p = c.getSharedPreferences("reminders", Context.MODE_PRIVATE);
@@ -58,5 +59,10 @@ final class Reminders {
     private static void cancel(Context c, int count) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         for (int i = 0; i < count; i++) am.cancel(pending(c, i, ""));
+    }
+
+    static void cancelOne(Context c, int id) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        am.cancel(pending(c, id, ""));
     }
 }

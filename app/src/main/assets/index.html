@@ -86,6 +86,16 @@ dialog{border:0;border-radius:18px;padding:18px;width:min(420px,92vw);color:inhe
 #splash img{width:100%;height:100%;object-fit:cover;animation:spZoom 4.7s ease-out forwards}
 #splash.hide{opacity:0;transform:scale(1.03);pointer-events:none}
 @keyframes spZoom{from{transform:scale(1)}to{transform:scale(1.05)}}
+.tog-list{display:grid;gap:6px;margin-top:10px}.tog-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#f7faf8;border:1px solid #dde8e2;border-radius:12px;font-size:13px}
+.tog-pill{min-height:30px;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid #cddbd3;background:#fff;color:var(--mu)}.tog-pill.on{background:var(--g);border-color:var(--g);color:#fff}
+#mission{position:fixed;inset:0;z-index:990;background:linear-gradient(160deg,#08472e,#0d6b47);color:#fff;padding:20px 16px;display:flex;flex-direction:column;justify-content:center;gap:12px;overflow:auto}
+#mission[hidden]{display:none}
+.m-card{background:#fff;color:var(--tx);border-radius:18px;padding:16px;max-width:440px;width:100%;margin:0 auto;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+.m-step{background:#f5faf7;border:1px solid #d5e5dc;border-radius:12px;padding:10px 12px;margin:8px 0}
+.m-step.ok{background:#e3f5eb;border-color:#8ed0aa}
+.m-bar{height:10px;background:#dce9e2;border-radius:999px;overflow:hidden;margin-top:6px}.m-bar i{display:block;height:100%;background:var(--g);width:0;transition:width .15s}
+.hold-btn{position:relative;overflow:hidden;width:100%;border-radius:999px;background:#0d6b47;color:#fff;border:0;font-weight:700;padding:12px;user-select:none}
+.hold-btn i{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.28);width:0;pointer-events:none}
 svg{width:100%;height:auto}
 </style>
 </head>
@@ -103,6 +113,7 @@ svg{width:100%;height:auto}
 </main>
 <nav class="tabs"></nav>
 <dialog id="dlg"></dialog>
+<div id="mission" hidden></div>
 <div id="toast" role="status" hidden></div>
 <script>
 const KEY='fitroutine-v1',$=id=>document.getElementById(id);
@@ -112,7 +123,7 @@ const fmtDate=v=>{const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);retur
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MENUS=[['1 bowl oats / poha / brown rice + 1 boiled egg + fruits or sprouts + green tea / black coffee','1 bowl quinoa / brown rice / 2 rotis + chicken / fish + cooked vegetables + salad','1 bowl soup / dal + 1 roti / multigrain bread or grilled chicken + steamed/sautéed vegetables']];
 const VEG=[['1 bowl oats / poha / brown rice + paneer / tofu + fruits or sprouts + green tea / black coffee','1 bowl quinoa / brown rice / 2 rotis + paneer / dal + cooked vegetables + salad','1 bowl soup / dal + 1 roti / multigrain bread or paneer / tofu + steamed/sautéed vegetables']];
-const defaults=()=>({planVer:4,profile:{name:'Likhitha',age:24,height:165,weight:82,target:79,start:today(),duration:30,eat:'10:00',fast:'18:00',water:14},plans:{},logs:{},weights:[]});
+const defaults=()=>({planVer:4,profile:{name:'Likhitha',age:24,height:165,weight:82,target:79,start:today(),duration:30,eat:'10:00',fast:'18:00',water:14},plans:{},logs:{},weights:[],mission:{noStop:true,shake:true,math:true,hold:true,nag:true}});
 const mins=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
 const clock=n=>{n=((n%1440)+1440)%1440;return String(n/60|0).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
 const nice=t=>{const n=mins(t);return((n/60|0)%12||12)+':'+String(n%60).padStart(2,'0')+(n<720?' AM':' PM')};
@@ -123,7 +134,7 @@ function build(d,o){
 let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(!s||!s.profile)s=defaults();
 if(s.planVer!==4){s.plans={};s.planVer=4;if(s.profile.water===8||s.profile.water===10)s.profile.water=14;}
-s.plans||={};s.logs||={};s.weights||=[];
+s.plans||={};s.logs||={};s.weights||=[];s.mission||={noStop:true,shake:true,math:true,hold:true,nag:true};
 let tab='today',day,undoFn,timer,chartMode='weight';
 function dayNow(){const n=Math.round((new Date(today())-new Date(s.profile.start))/864e5)+1;return Math.max(1,Math.min(s.profile.duration,n||1))}
 day=dayNow();
@@ -148,7 +159,7 @@ function reminders(){
   return out.sort((a,b)=>a.at-b.at).slice(0,400);
 }
 function dateKey(d){const x=new Date(s.profile.start+'T12:00');x.setDate(x.getDate()+d-1);return isNaN(x)?'':iso(x)}
-function sync(){if(!app)return;app.setAlarmMode?.(s.alarm!==false);const j=JSON.stringify(reminders());if(j!==sent){sent=j;app.schedule(j)}}
+function sync(){if(!app)return;app.setAlarmMode?.(s.alarm!==false);const m=s.mission||{};app.setMissionConfig?.(!!m.noStop,!!m.shake,!!m.math,!!m.hold,!!m.nag);const j=JSON.stringify(reminders());if(j!==sent){sent=j;app.schedule(j)}}
 function save(){sync();try{localStorage.setItem(KEY,JSON.stringify(s))}catch{toast('Could not save in this browser. Export a backup.')}}
 function toast(msg,undo){clearTimeout(timer);undoFn=undo;$('toast').innerHTML=`<span>${esc(msg)}</span>${undo?'<button data-a="undo">Undo</button>':''}`;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,5000)}
 const btn=(a,text,cls='',extra='')=>`<button type="button" class="${cls}" data-a="${a}" ${extra}>${text}</button>`;
@@ -289,6 +300,15 @@ function settingsView(){
   ${app?`<div class="card"><h2>🔔 Reminders</h2><div class="muted" style="margin-bottom:10px">Set alerts and notifications to stay on track · <b>${s.remind!==false?'On':'Off'}</b> (${s.alarm!==false?'Continuous alarm 60s':'Single chime'})</div>
     <div class="row wrap">${btn('remind',s.remind!==false?'🔔 Turn Off':'🔔 Turn On','primary')}${btn('alarm',s.alarm!==false?'Use Single Chime':'Use Continuous Alarm')}${btn('test','⏱️ Test Reminder (10s)')}</div>
     ${btn('perm','<span>⚙️ Phone Notification Settings</span><span>›</span>','link-row')}
+    <div style="font-weight:700;font-size:13.5px;margin-top:12px">🛡️ Anti-Lazy Alarm Missions</div>
+    <div class="muted">Require challenges before stopping the alarm</div>
+    <div class="tog-list">${[
+      ['noStop','🚫 Hide Notification Stop Button'],
+      ['shake','📱 Shake / Move Mission (15x)'],
+      ['math','🧮 Math Challenge'],
+      ['hold','👆 3-Second Hold Confirmation'],
+      ['nag','🔁 Nag Mode (Re-ring every 2m)']
+    ].map(([k,lbl])=>`<div class="tog-row"><span>${lbl}</span>${btn('mtog',s.mission[k]?'On':'Off','tog-pill'+(s.mission[k]?' on':''),`data-k="${k}"`)}</div>`).join('')}</div>
     <div class="info-note">ⓘ Open the app at least once every two weeks to keep reminders working.</div>
   </div>`:''}
   <div class="card"><h2>💾 Backup</h2><div class="muted" style="margin-bottom:10px">Save your data safely or restore it later</div>
@@ -321,6 +341,7 @@ const actions={
   copy:()=>{const old={...s.plans};let n=0;for(let i=day+1;i<=s.profile.duration;i++)if(!used(i)){s.plans[i]=plan().map(t=>({...t,id:uid()}));n++}toast(`Copied to ${n} days`,()=>s.plans=old)},
   remind:()=>s.remind=s.remind===false,
   alarm:()=>s.alarm=s.alarm===false,
+  mtog:b=>{const k=b.dataset.k;s.mission[k]=!s.mission[k]},
   cmode:b=>chartMode=b.dataset.m,
   test:()=>{app.test();toast('Reminder coming in about 10 seconds')},
   perm:()=>app.settings(),
@@ -350,7 +371,46 @@ document.addEventListener('submit',e=>{
 render();
 function hideSplash(){const sp=$('splash');if(!sp||sp.classList.contains('hide'))return;sp.classList.add('hide');setTimeout(()=>sp.remove(),700)}
 setTimeout(hideSplash,4000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){sent='';day=dayNow();render()}});
+let mState=null,holdTmr=null,holdPct=0;
+function openMission(title){
+  const m=s.mission||{};
+  if(!m.noStop&&!m.shake&&!m.math&&!m.hold){app?.stopAlarm?.();return}
+  if(mState&&mState.open)return;
+  const a=12+Math.floor(Math.random()*25),b=11+Math.floor(Math.random()*25);
+  mState={open:true,title:title||'FitRoutine Alarm',shakes:0,shakeNeed:15,a,b,ans:a+b,mathOk:!m.math,holdOk:!m.hold};
+  if(m.shake)app?.startShake?.();
+  renderMission();
+}
+function renderMission(){
+  const el=$('mission');
+  if(!mState||!mState.open){el.hidden=true;return}
+  const m=s.mission||{},shakeOk=!m.shake||mState.shakes>=mState.shakeNeed,ready=shakeOk&&mState.mathOk&&mState.holdOk;
+  el.hidden=false;
+  el.innerHTML=`<div class="m-card">
+    <div style="font-size:12px;font-weight:700;color:#0d6b47">⏰ ALARM RINGING</div>
+    <h2 style="margin:4px 0 10px">${esc(mState.title)}</h2>
+    ${m.shake?`<div class="m-step ${shakeOk?'ok':''}"><b>1. Shake / Move your phone (${Math.min(mState.shakes,mState.shakeNeed)} / ${mState.shakeNeed})</b><div class="m-bar"><i style="width:${Math.min(100,mState.shakes/mState.shakeNeed*100)}%"></i></div></div>`:''}
+    ${m.math?`<div class="m-step ${mState.mathOk?'ok':''}"><b>Solve: ${mState.a} + ${mState.b} = ?</b>${mState.mathOk?' <span style="color:#0d6b47">✓ Solved</span>':`<div class="row" style="margin-top:6px"><input id="mAns" type="number" inputmode="numeric" placeholder="Answer"><button type="button" class="primary" onclick="checkMath()">Check</button></div>`}</div>`:''}
+    ${m.hold?`<div class="m-step ${mState.holdOk?'ok':''}"><b>${mState.holdOk?'✓ Confirmed!':'Hold button for 3 seconds to confirm'}</b>${mState.holdOk?'':`<button type="button" class="hold-btn" style="margin-top:8px" onpointerdown="startHold()" onpointerup="endHold()" onpointercancel="endHold()" onpointerleave="endHold()"><i id="hBar" style="width:${holdPct}%"></i><span>Hold "I Did It" (3s)</span></button>`}</div>`:''}
+    <button type="button" class="primary pill-btn" style="margin-top:10px;opacity:${ready?1:.45}" ${ready?'':'disabled'} onclick="finishMission()">${ready?'✓ Stop Alarm & Mark Done':'Complete missions above to stop'}</button>
+  </div>`;
+}
+window.onShakeStep=()=>{if(!mState||!mState.open)return;mState.shakes++;renderMission()};
+window.checkMath=()=>{const v=Number($('mAns')?.value);if(v===mState.ans){mState.mathOk=true;renderMission()}else toast('Try again')};
+window.startHold=()=>{if(!mState||mState.holdOk)return;clearInterval(holdTmr);holdPct=0;holdTmr=setInterval(()=>{holdPct=Math.min(100,holdPct+5);const b=$('hBar');if(b)b.style.width=holdPct+'%';if(holdPct>=100){clearInterval(holdTmr);mState.holdOk=true;renderMission()}},150)};
+window.endHold=()=>{clearInterval(holdTmr);holdPct=0;const b=$('hBar');if(b)b.style.width='0%'};
+window.finishMission=()=>{
+  if(!mState)return;
+  const t=mState.title;mState=null;$('mission').hidden=true;
+  app?.stopShake?.();app?.stopAlarm?.();
+  const item=plan(dayNow()).find(x=>x.name===t&&!log(dayNow()).done[x.id]);
+  if(item){log(dayNow()).done[item.id]=true;render()}
+  toast('Great job! Alarm stopped.');
+};
+window.onAlarmState=(ringing,title)=>{if(ringing)openMission(title);else if(mState){mState=null;$('mission').hidden=true;app?.stopShake?.()}};
+if(app?.isAlarmRinging?.())openMission(app.getAlarmTitle?.());
+setInterval(()=>{if(app?.isAlarmRinging?.()&&(!mState||!mState.open))openMission(app.getAlarmTitle?.())},1200);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){sent='';day=dayNow();render();if(app?.isAlarmRinging?.())openMission(app.getAlarmTitle?.())}});
 </script>
 </body>
 </html>

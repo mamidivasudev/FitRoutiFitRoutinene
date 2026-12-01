@@ -31,13 +31,19 @@ public class AlarmService extends Service {
     private static final long AUTO_STOP_MS = 60_000L;
 
     private static volatile boolean ringing = false;
+    private static volatile String currentTitle = "";
 
     private MediaPlayer player;
     private Ringtone ringtone;
     private ToneGenerator toneGen;
     private Vibrator vibrator;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable autoStop = this::stopAlarm;
+    private final Runnable autoStop = () -> {
+        if (ringing && getSharedPreferences("reminders", MODE_PRIVATE).getBoolean("nag", false)) {
+            Reminders.set(this, Reminders.NAG_ID, System.currentTimeMillis() + 120_000L, currentTitle);
+        }
+        stopAlarm();
+    };
     private final Runnable beepLoop = new Runnable() {
         @Override
         public void run() {
@@ -53,7 +59,12 @@ public class AlarmService extends Service {
         return ringing;
     }
 
+    static String getCurrentTitle() {
+        return currentTitle;
+    }
+
     static void stop(Context c) {
+        Reminders.cancelOne(c, Reminders.NAG_ID);
         Intent i = new Intent(c, AlarmService.class).setAction(ACTION_STOP);
         c.startService(i);
     }
@@ -62,12 +73,14 @@ public class AlarmService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : ACTION_START;
         if (ACTION_STOP.equals(action)) {
+            Reminders.cancelOne(this, Reminders.NAG_ID);
             stopAlarm();
             return START_NOT_STICKY;
         }
 
         String title = intent != null ? intent.getStringExtra("title") : null;
         if (title == null || title.isEmpty()) title = "Time for your routine";
+        currentTitle = title;
 
         createAlarmChannel();
         Notification notif = buildNotification(title);
@@ -101,21 +114,24 @@ public class AlarmService extends Service {
                 this, 0, new Intent(this, MainActivity.class),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        Intent stopIntent = new Intent(this, AlarmService.class).setAction(ACTION_STOP);
-        PendingIntent stopPi = PendingIntent.getService(
-                this, 1, stopIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
-        return new Notification.Builder(this, ALARM_CHANNEL)
+        boolean noStop = getSharedPreferences("reminders", MODE_PRIVATE).getBoolean("noStop", false);
+        Notification.Builder b = new Notification.Builder(this, ALARM_CHANNEL)
                 .setSmallIcon(R.drawable.bell)
                 .setContentTitle("FitRoutine Alarm")
-                .setContentText(title)
+                .setContentText(noStop ? title + " (Open app to complete)" : title)
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setOngoing(true)
-                .setAutoCancel(true)
-                .setContentIntent(open)
-                .addAction(new Notification.Action.Builder(null, "Stop", stopPi).build())
-                .build();
+                .setAutoCancel(!noStop)
+                .setContentIntent(open);
+
+        if (!noStop) {
+            Intent stopIntent = new Intent(this, AlarmService.class).setAction(ACTION_STOP);
+            PendingIntent stopPi = PendingIntent.getService(
+                    this, 1, stopIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            b.addAction(new Notification.Action.Builder(null, "Stop", stopPi).build());
+        }
+        return b.build();
     }
 
     private void startPlayback() {
