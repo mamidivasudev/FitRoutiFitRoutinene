@@ -161,7 +161,7 @@ const VEG=[
  meals('2 dosas + sambar'+B,'Brown rice + dal + vegetable curry + curd','1 roti + soya curry + vegetables'),
  meals('Moong dal chilla + curd'+B,'Vegetable pulao + raita + salad','2 pesarattu + curd'),
  meals('Ragi dosa + sambar'+B,'Homemade vegetable biryani (small plate) + raita','Dal soup + 1 roti + vegetables')];
-const defaults=()=>({planVer:4,missionVer:3,pin:'123456',profile:{name:'Likhitha',age:24,height:165,weight:82,target:79,waist:90,targetWaist:82,start:today(),duration:30,eat:'10:00',fast:'18:00',water:10},plans:{},logs:{},archive:{},weights:[],mission:{noStop:true,shake:false,math:true,hold:false,nag:false}});
+const defaults=()=>({planVer:4,missionVer:3,pin:'123456',profile:{name:'Likhitha',age:24,height:165,weight:82,target:79,waist:90,targetWaist:82,start:today(),duration:30,eat:'10:00',fast:'18:00',water:10},plans:{},logs:{},archive:{},weights:[],mission:{noStop:true,shake:false,math:true,hold:false,nag:false,allLoud:true}});
 const mins=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
 const clock=n=>{n=((n%1440)+1440)%1440;return String(n/60|0).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
 const nice=t=>{const n=mins(t);return((n/60|0)%12||12)+':'+String(n%60).padStart(2,'0')+(n<720?' AM':' PM')};
@@ -226,7 +226,7 @@ function reminders(){
       const base=dateKey(d),done=s.logs[d]?.done||{};
       for(const t of s.plans[d]||build(d,opts())){
         const at=new Date(base+'T'+t.time+':00').getTime();
-        if(at>now&&at<now+14*864e5&&!done[t.id])out.push({at,title:t.name,task:t.id,date:base,loud:isLoud(t.name)});
+        if(at>now&&at<now+14*864e5&&!done[t.id])out.push({at,title:t.name,task:t.id,date:base,loud:(s.mission?.allLoud!==false)||isLoud(t.name)});
       }
     }
     out.sort((a,b)=>a.at-b.at);out.splice(399);
@@ -391,12 +391,13 @@ function settingsView(){
     <div style="font-weight:700;font-size:13.5px;margin-top:12px">🛡️ Anti-Lazy Alarm Missions</div>
     <div class="muted">Require challenges before stopping the alarm</div>
     <div class="tog-list">${[
+      ['allLoud','🔊 Loud Alarm for All Tasks'],
       ['noStop','🚫 Hide Notification Stop Button'],
       ['shake','📱 Shake / Move Mission (15x)'],
       ['math','🧮 Math Challenge'],
       ['hold','👆 3-Second Hold Confirmation'],
       ['nag','🔁 Nag Mode (Re-ring every 2m)']
-    ].map(([k,lbl])=>`<div class="tog-row"><span>${lbl}</span>${btn('mtog',s.mission[k]?'On':'Off','tog-pill'+(s.mission[k]?' on':''),`data-k="${k}"`)}</div>`).join('')}</div>
+    ].map(([k,lbl])=>`<div class="tog-row"><span>${lbl}</span>${btn('mtog',(k==='allLoud'?s.mission[k]!==false:s.mission[k])?'On':'Off','tog-pill'+((k==='allLoud'?s.mission[k]!==false:s.mission[k])?' on':''),`data-k="${k}"`)}</div>`).join('')}</div>
     <div class="info-note">ⓘ Open the app at least once every two weeks to keep reminders working.</div>
   </div>`:''}
   <div class="card"><h2>💾 Backup &amp; Reset</h2><div class="muted" style="margin-bottom:10px">Save your data safely, restore, or reset daily plans</div>
@@ -460,7 +461,7 @@ const actions={
   copy:()=>askConfirm('Copy Day Plan',`Copy Day ${day} activities to later unticked days?`,()=>{const old={...s.plans};let n=0;for(let i=day+1;i<=s.profile.duration;i++)if(!used(i)){s.plans[i]=plan().map(t=>({...t,id:uid()}));n++}toast(`Copied to ${n} days`,()=>s.plans=old)}),
   remind:()=>askPin('Reminder Lock',()=>{s.remind=s.remind===false}),
   alarm:()=>askPin('Alarm Mode Lock',()=>{s.alarm=s.alarm===false}),
-  mtog:b=>{const k=b.dataset.k;askPin('Mission Lock',()=>{s.mission[k]=!s.mission[k]})},
+  mtog:b=>{const k=b.dataset.k;askPin('Mission Lock',()=>{s.mission[k]=k==='allLoud'?s.mission[k]===false:!s.mission[k]})},
   chgPin:()=>askPin('Verify Current Key',()=>askNewPin()),
   resetPlans:()=>askPin('Reset Daily Plans',()=>askConfirm('Reset Daily Plans','Reset all daily plans back to the default schedule?',()=>{s.plans={};delete s.maker;toast('Daily plans reset')})),
   makerTog:()=>showMaker=!showMaker,
