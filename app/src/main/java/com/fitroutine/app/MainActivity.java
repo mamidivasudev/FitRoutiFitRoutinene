@@ -32,6 +32,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     private Sensor accel;
     private boolean shaking = false;
     private long lastShakeMs = 0;
+    private volatile boolean overLock = false;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -67,6 +68,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         getWindow().setStatusBarColor(0xFF0A5C3C);
         getWindow().setNavigationBarColor(0xFFFFFFFF);
         getWindow().getDecorView().setSystemUiVisibility(0x10); // dark navigation bar icons
+        showOverLockScreen(AlarmService.isRinging());
         web.loadUrl("file:///android_asset/index.html");
 
         ReminderReceiver.createChannel((NotificationManager) getSystemService(NOTIFICATION_SERVICE));
@@ -78,6 +80,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     @Override
     protected void onResume() {
         super.onResume();
+        showOverLockScreen(AlarmService.isRinging());
         if (AlarmService.isRinging()) {
             SharedPreferences p = getSharedPreferences("reminders", MODE_PRIVATE);
             boolean hasMission = p.getBoolean("noStop", false)
@@ -91,6 +94,22 @@ public class MainActivity extends Activity implements SensorEventListener {
             }
         } else {
             notifyAlarmState(false, "");
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        showOverLockScreen(AlarmService.isRinging());
+    }
+
+    /** Lets the alarm page appear on a locked phone, only while an alarm is ringing. */
+    private void showOverLockScreen(boolean show) {
+        overLock = show;
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(show);
+            setTurnScreenOn(show);
         }
     }
 
@@ -184,12 +203,24 @@ public class MainActivity extends Activity implements SensorEventListener {
 
         @JavascriptInterface
         public boolean isAlarmRinging() {
-            return AlarmService.isRinging();
+            boolean ringing = AlarmService.isRinging();
+            if (!ringing && overLock) runOnUiThread(() -> showOverLockScreen(false));
+            return ringing;
         }
 
         @JavascriptInterface
         public String getAlarmTitle() {
             return AlarmService.getCurrentTitle();
+        }
+
+        @JavascriptInterface
+        public String getAlarmInfo() {
+            return AlarmService.getCurrentInfo();
+        }
+
+        @JavascriptInterface
+        public boolean canShake() {
+            return accel != null;
         }
 
         @JavascriptInterface
@@ -211,7 +242,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         @JavascriptInterface
         public void test() {
             Reminders.set(getApplicationContext(), Reminders.TEST_ID,
-                    System.currentTimeMillis() + 10000, "Test reminder: it works");
+                    System.currentTimeMillis() + 10000, "Test reminder: it works", "", "", true);
         }
 
         @JavascriptInterface

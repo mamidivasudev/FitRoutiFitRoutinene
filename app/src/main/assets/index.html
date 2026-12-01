@@ -103,7 +103,7 @@ dialog{border:0;border-radius:18px;padding:18px;width:min(420px,92vw);color:inhe
 @keyframes spZoom{from{transform:scale(1)}to{transform:scale(1.05)}}
 .tog-list{display:grid;gap:6px;margin-top:10px}.tog-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#f7faf8;border:1px solid #dde8e2;border-radius:12px;font-size:13px}
 .tog-pill{min-height:30px;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid #cddbd3;background:#fff;color:var(--mu)}.tog-pill.on{background:var(--g);border-color:var(--g);color:#fff}
-#mission{position:fixed;inset:0;z-index:990;background:linear-gradient(160deg,#08472e,#0d6b47);color:#fff;padding:20px 16px;display:flex;flex-direction:column;justify-content:center;gap:12px;overflow:auto}
+#mission{position:fixed;inset:0;z-index:1000;background:linear-gradient(160deg,#08472e,#0d6b47);color:#fff;padding:20px 16px;display:flex;flex-direction:column;justify-content:center;gap:12px;overflow:auto}
 #mission[hidden]{display:none}
 .m-card{background:#fff;color:var(--tx);border-radius:18px;padding:16px;max-width:440px;width:100%;margin:0 auto;box-shadow:0 12px 32px rgba(0,0,0,.25)}
 .m-step{background:#f5faf7;border:1px solid #d5e5dc;border-radius:12px;padding:10px 12px;margin:8px 0}
@@ -130,28 +130,77 @@ svg{width:100%;height:auto}
 <dialog id="dlg"></dialog>
 <div id="mission" hidden></div>
 <div id="toast" role="status" hidden></div>
+<input type="file" id="file" accept=".json,application/json" data-c="file" hidden>
 <script>
 const KEY='fitroutine-v1',$=id=>document.getElementById(id);
 const uid=()=>Math.random().toString(36).slice(2)+Date.now();
 const iso=d=>d.toLocaleDateString('en-CA'),today=()=>iso(new Date());
 const fmtDate=v=>{const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?`${m[3]}-${m[2]}-${m[1]}`:String(v||'')};
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const MENUS=[['1 bowl oats / poha / brown rice + 1 boiled egg + fruits or sprouts + green tea / black coffee','1 bowl quinoa / brown rice / 2 rotis + chicken / fish + cooked vegetables + salad','1 bowl soup / dal + 1 roti / multigrain bread or grilled chicken + steamed/sautéed vegetables']];
-const VEG=[['1 bowl oats / poha / brown rice + paneer / tofu + fruits or sprouts + green tea / black coffee','1 bowl quinoa / brown rice / 2 rotis + paneer / dal + cooked vegetables + salad','1 bowl soup / dal + 1 roti / multigrain bread or paneer / tofu + steamed/sautéed vegetables']];
-const defaults=()=>({planVer:4,missionVer:2,pin:'123456',profile:{name:'Likhitha',age:24,height:165,weight:82,target:79,waist:90,targetWaist:82,start:today(),duration:30,eat:'10:00',fast:'18:00',water:14},plans:{},logs:{},weights:[],mission:{noStop:false,shake:false,math:true,hold:false,nag:false}});
+const meals=(a,b,c)=>[a,b,c];
+const B=' + fruits or sprouts + green tea / black coffee';
+const MENUS=[
+ meals('1 bowl oats / poha / brown rice + 1 boiled egg'+B,'1 bowl quinoa / brown rice / 2 rotis + chicken / fish + cooked vegetables + salad','1 bowl soup / dal + 1 roti / multigrain bread or grilled chicken + steamed/sautéed vegetables'),
+ meals('3 idlis + sambar + 1 boiled egg'+B,'Brown rice + dal + vegetables + curd','2 chapatis + chicken curry + salad'),
+ meals('2 pesarattu + 1 boiled egg'+B,'Rice (small bowl) + fish curry + vegetables + salad','2 rotis + paneer / egg curry + vegetables'),
+ meals('Vegetable upma + 1 boiled egg'+B,'2 rotis + dal + vegetable curry + curd','Vegetable soup + grilled chicken + salad'),
+ meals('2 dosas + sambar + 1 boiled egg'+B,'Brown rice + egg curry + vegetables + salad','1 roti + dal + sautéed vegetables'),
+ meals('Vegetable omelette + 1 multigrain toast'+B,'Rice (small bowl) + chicken + vegetables + curd','2 pesarattu + curd'),
+ meals('Ragi dosa + sambar + 1 boiled egg'+B,'Homemade chicken biryani (small plate) + raita + salad','Dal soup + 1 roti + vegetables')];
+const VEG=[
+ meals('1 bowl oats / poha / brown rice + paneer / tofu'+B,'1 bowl quinoa / brown rice / 2 rotis + paneer / dal + cooked vegetables + salad','1 bowl soup / dal + 1 roti / multigrain bread or paneer / tofu + steamed/sautéed vegetables'),
+ meals('3 idlis + sambar'+B,'Brown rice + rajma + vegetables + curd','2 chapatis + dal + vegetables'),
+ meals('2 pesarattu + curd'+B,'Rice (small bowl) + sambar + vegetables + curd','2 rotis + paneer curry + salad'),
+ meals('Vegetable upma + nuts'+B,'2 rotis + chole + vegetables + salad','Vegetable soup + tofu + salad'),
+ meals('2 dosas + sambar'+B,'Brown rice + dal + vegetable curry + curd','1 roti + soya curry + vegetables'),
+ meals('Moong dal chilla + curd'+B,'Vegetable pulao + raita + salad','2 pesarattu + curd'),
+ meals('Ragi dosa + sambar'+B,'Homemade vegetable biryani (small plate) + raita','Dal soup + 1 roti + vegetables')];
+const defaults=()=>({planVer:4,missionVer:3,pin:'123456',profile:{name:'Likhitha',age:24,height:165,weight:82,target:79,waist:90,targetWaist:82,start:today(),duration:30,eat:'10:00',fast:'18:00',water:10},plans:{},logs:{},archive:{},weights:[],mission:{noStop:true,shake:false,math:true,hold:false,nag:false}});
 const mins=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
 const clock=n=>{n=((n%1440)+1440)%1440;return String(n/60|0).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
 const nice=t=>{const n=mins(t);return((n/60|0)%12||12)+':'+String(n%60).padStart(2,'0')+(n<720?' AM':' PM')};
 function build(d,o){
-  const list=o.food==='veg'?VEG:MENUS,m=list[(d-1)%list.length],w=o.walk||Math.min(30,15+5*Math.floor((d-1)/7)),up=mins(o.wake),a=mins(o.eat),b=mins(o.fast),gap=b-a;
-  return [[up,'Wake up + 1 glass warm water'],[up+15,'Black coffee / Green tea / Lemon water (no sugar / no milk)'],[up+30,'Morning Walking ('+w+' min)'],[up+30+w,'Light Exercise / Strength Training ('+w+' min)'],[up+30+2*w,'Stretching / Yoga (10 min)'],[up+40+2*w,'Fasting Period (stay hydrated – water, herbal tea)'],[mins('06:40'),'Drink 1 glass water (after exercise)'],[mins('08:00'),'Drink 1 glass water'],[mins('09:30'),'Drink 1 glass water'],[a,'Meal 1 (Break Your Fast): '+m[0]],[mins('10:30'),'Drink 1 glass water'],[mins('11:30'),'Drink 1 glass water'],[mins('12:30'),'Drink 1 glass water'],[mins('13:30'),'Drink 1 glass water'],[a+Math.round(gap*.5),'Meal 2 (Main Meal): '+m[1]],[mins('15:00'),'Drink 1 glass water'],[mins('16:00'),'Drink 1 glass water'],[mins('17:00'),'Drink 1 glass water'],[b-30,'Meal 3 (Light Dinner): '+m[2]],[b,'Start Fasting (no calories after this time)'],[b+30,'Evening Walking ('+w+' min)'],[mins('18:45'),'Drink 1 glass water (after evening walking)'],[mins('20:00'),'Drink 1 glass water'],[mins('20:45'),'Drink 1 glass water'],[mins(o.sleep),'Sleep (7–8 hours)']].map(([t,name])=>({id:uid(),time:clock(t),name}));
+  const list=o.food==='veg'?VEG:MENUS,m=list[(d-1)%list.length],w=o.walk||Math.min(30,15+5*Math.floor((d-1)/7));
+  const up=mins(o.wake),a=mins(o.eat),b=mins(o.fast),end=mins(o.sleep),gap=b-a;
+  const items=[[up,'Wake up + 1 glass warm water'],[up+15,'Black coffee / Green tea / Lemon water (no sugar / no milk)'],[up+30,'Morning Walking ('+w+' min)'],[up+30+w,'Light Exercise / Strength Training ('+w+' min)'],[up+30+2*w,'Stretching / Yoga (10 min)'],[up+40+2*w,'Drink 1 glass water (after exercise)'],
+    [a,'Meal 1 (Break Your Fast): '+m[0]],[a+Math.round(gap*.5),'Meal 2 (Main Meal): '+m[1]],[b-30,'Meal 3 (Light Dinner): '+m[2]],[b,'Start Fasting (no calories after this time)'],[b+30,'Evening Walking ('+w+' min)'],[b+35+w,'Drink 1 glass water (after evening walking)'],[end,'Sleep (7–8 hours)']];
+  // A water reminder about every 2 hours, kept clear of other activities.
+  for(let t=up+160;t<=end-60;t+=120)if(!items.some(x=>Math.abs(x[0]-t)<20))items.push([t,'Drink 1 glass water']);
+  return items.filter(x=>x[0]>=up&&x[0]<=end).sort((x,y)=>x[0]-y[0]).map(([t,name],i)=>({id:'p'+d+'-'+i,time:clock(t),name}));
+}
+function normalize(x){
+  const base=defaults(),obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+  x=obj(x);
+  const p=Object.assign({},base.profile,obj(x.profile));
+  for(const k of ['age','height','weight','target','duration','water'])p[k]=Number(p[k])>0?Number(p[k]):base.profile[k];
+  for(const k of ['waist','targetWaist'])p[k]=Number(p[k])>0?Number(p[k]):'';
+  p.duration=Math.min(365,Math.max(1,Math.floor(p.duration)));p.water=Math.min(20,Math.max(1,Math.floor(p.water)));
+  p.name=String(p.name);
+  for(const k of ['eat','fast'])if(!/^\d\d:\d\d$/.test(p[k]))p[k]=base.profile[k];
+  if(!/^\d{4}-\d\d-\d\d$/.test(p.start))p.start=today();
+  const tasks=list=>(Array.isArray(list)?list:[]).filter(t=>t&&/^\d\d:\d\d$/.test(t.time)&&t.name).map(t=>({id:String(t.id||uid()),time:t.time,name:String(t.name)}));
+  const plans={},logs={};
+  for(const [k,v] of Object.entries(obj(x.plans)))plans[k]=tasks(v);
+  for(const [k,v] of Object.entries(obj(x.logs)))logs[k]={done:obj(v?.done),water:Number(v?.water)||0};
+  const mission=Object.assign({},base.mission,obj(x.mission));
+  if(x.missionVer!==3)mission.noStop=true;
+  return Object.assign(x,{profile:p,plans,logs,archive:obj(x.archive),weights:(Array.isArray(x.weights)?x.weights:[]).filter(w=>w&&w.date&&w.kg),mission,missionVer:3,planVer:4,pin:String(x.pin||base.pin)});
 }
 let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
-if(!s||!s.profile)s=defaults();
-if(s.planVer!==4){s.plans={};s.planVer=4;if(s.profile.water===8||s.profile.water===10)s.profile.water=14;}
-s.plans||={};s.logs||={};s.weights||=[];if(s.missionVer!==2){s.mission={noStop:false,shake:false,math:true,hold:false,nag:false};s.missionVer=2;}s.mission||={noStop:false,shake:false,math:true,hold:false,nag:false};s.pin||='123456';
+s=s&&s.profile?normalize(s):defaults();
 let tab='today',day,undoFn,timer,chartMode='weight',showMaker=false;
-function dayNow(){const n=Math.round((new Date(today())-new Date(s.profile.start))/864e5)+1;return Math.max(1,Math.min(s.profile.duration,n||1))}
+const rawDay=()=>Math.round((new Date(today())-new Date(s.profile.start))/864e5)+1||1;
+const finished=()=>rawDay()>s.profile.duration;
+function dayNow(){return Math.max(1,Math.min(s.profile.duration,rawDay()))}
+function reschedulePeriod(start,duration){
+  const kept=Object.assign({},s.archive);
+  for(const k of new Set([...Object.keys(s.plans),...Object.keys(s.logs)]))kept[dateKey(+k)]={plan:s.plans[k],log:s.logs[k]};
+  s.profile.start=start;s.profile.duration=duration;s.plans={};s.logs={};s.archive={};
+  for(const [date,v] of Object.entries(kept)){
+    const d=Math.round((new Date(date)-new Date(start))/864e5)+1;
+    if(d>=1&&d<=duration){if(v.plan)s.plans[d]=v.plan;if(v.log)s.logs[d]=v.log}else s.archive[date]=v;
+  }
+}
 day=dayNow();
 const opts=()=>Object.assign({wake:'05:30',sleep:'21:30',walk:0,food:'mixed',eat:s.profile.eat,fast:s.profile.fast},s.maker);
 const plan=(d=day)=>s.plans[d]||(s.plans[d]=build(d,opts()));
@@ -162,16 +211,22 @@ function pct(d){const a=s.plans[d],l=s.logs[d];return a?.length&&l?Math.round(a.
 function streak(){let d=dayNow(),n=0;if(pct(d)<50)d--;while(d>0&&pct(d)>=50){n++;d--}return n}
 const app=window.Android;
 let sent='';
+const isWater=n=>/^drink .*water/i.test(n);
+const isLoud=n=>!isWater(n)&&/wake|meal|walk|exercise|strength/i.test(n);
 function reminders(){
   const out=[],now=Date.now(),first=dayNow();
-  if(s.remind!==false)for(let d=first;d<=Math.min(s.profile.duration,first+14);d++){
-    const base=dateKey(d),done=s.logs[d]?.done||{};
-    for(const t of s.plans[d]||build(d,opts())){
-      const at=new Date(base+'T'+t.time+':00').getTime();
-      if(at>now&&at<now+14*864e5&&!done[t.id])out.push({at,title:t.name});
+  if(s.remind!==false&&!finished()){
+    for(let d=first;d<=Math.min(s.profile.duration,first+14);d++){
+      const base=dateKey(d),done=s.logs[d]?.done||{};
+      for(const t of s.plans[d]||build(d,opts())){
+        const at=new Date(base+'T'+t.time+':00').getTime();
+        if(at>now&&at<now+14*864e5&&!done[t.id])out.push({at,title:t.name,task:t.id,date:base,loud:isLoud(t.name)});
+      }
     }
+    out.sort((a,b)=>a.at-b.at);out.splice(399);
+    if(out.length)out.push({at:out.at(-1).at+36e5,title:'Open FitRoutine to keep your reminders coming',task:'',date:'',loud:false});
   }
-  return out.sort((a,b)=>a.at-b.at).slice(0,400);
+  return out;
 }
 function dateKey(d){const x=new Date(s.profile.start+'T12:00');x.setDate(x.getDate()+d-1);return isNaN(x)?'':iso(x)}
 function sync(){if(!app)return;app.setAlarmMode?.(s.alarm!==false);const m=s.mission||{};app.setMissionConfig?.(!!m.noStop,!!m.shake,!!m.math,!!m.hold,!!m.nag);const j=JSON.stringify(reminders());if(j!==sent){sent=j;app.schedule(j)}}
@@ -209,7 +264,8 @@ function todayView(){
   const a=sorted(),l=log(),n=a.filter(t=>l.done[t.id]).length,p=pct(day),now=new Date(),cur=now.getHours()*60+now.getMinutes();
   const next=day===dayNow()?(a.find(t=>!l.done[t.id]&&mins(t.time)>=cur-30)||a.find(t=>!l.done[t.id])):null,g=s.profile.water;
   const o=opts(),w=o.walk||Math.min(30,15+5*Math.floor((day-1)/7)),liters=(g*0.25).toFixed(1).replace(/\.0$/,'');
-  return `<div class="pills3">
+  const times=re=>a.filter(t=>re.test(t.name)).map(t=>nice(t.time).replace(':00','')).join(', ')||'–';
+  return `${finished()?`<div class="card" style="background:#fff8e6;border-color:#efd588"><h2>🏁 Your ${s.profile.duration}-day plan is finished</h2><p class="muted">Reminders have stopped. Your old records are kept.</p>${btn('newPlan','Start a new plan today','primary pill-btn')}</div>`:''}<div class="pills3">
     <div class="pill-box eat"><small>🍽️ Eating</small><b>${nice(s.profile.eat)}–${nice(s.profile.fast)}</b></div>
     <div class="pill-box fast"><small>⏱️ Fasting</small><b>${nice(s.profile.fast)}–${nice(s.profile.eat)}</b></div>
     <div class="pill-box day"><small>📅 Day ${day}/${s.profile.duration}</small><b>${dateOf(day)}</b></div>
@@ -231,8 +287,8 @@ function todayView(){
     <div class="card"><h2>✅ Today's Targets</h2><div class="tlist">
       <div class="trow"><span>👟 Walking</span><b>${w*2} min (${w}+${w})</b></div>
       <div class="trow"><span>🏋️ Exercise</span><b>${w} min + 10m yoga</b></div>
-      <div class="trow"><span>🍽️ Meals</span><b>3 (${nice(o.eat).replace(':00','')}, 2 PM, 5:30 PM)</b></div>
-      <div class="trow"><span>😴 Sleep</span><b>7–8 hours</b></div>
+      <div class="trow"><span>🍽️ Meals</span><b>${times(/^meal/i)}</b></div>
+      <div class="trow"><span>😴 Sleep</span><b>${times(/^sleep/i)}</b></div>
     </div></div>
   </div>
   <div class="card">
@@ -338,13 +394,13 @@ function settingsView(){
     <div class="info-note">ⓘ Open the app at least once every two weeks to keep reminders working.</div>
   </div>`:''}
   <div class="card"><h2>💾 Backup</h2><div class="muted" style="margin-bottom:10px">Save your data safely or restore it later</div>
-    <div class="grid">${btn('backup','☁️ Export Backup')}${btn('import','📥 Import Backup')}<input type="file" id="file" accept=".json,application/json" data-c="file" hidden></div>
+    <div class="grid">${btn('backup','☁️ Export Backup')}${btn('import','📥 Import Backup')}</div>
     <div class="info-note">🛡️ Data stays on this device. Export a backup now and then. Fasting is optional; stop if you feel dizzy or unwell.</div>
   </div>`;
 }
 function render(){
   $('hello').textContent='Hi '+s.profile.name+' 👋';
-  $('sub').textContent=`${s.profile.start>today()?'Starts '+fmtDate(s.profile.start):`Day ${dayNow()} of ${s.profile.duration}`} · ${tab==='plan'?'Create and manage your daily routine':'Your Health Journey'}`;
+  $('sub').textContent=`${s.profile.start>today()?'Starts '+fmtDate(s.profile.start):finished()?'Plan finished':`Day ${dayNow()} of ${s.profile.duration}`} · ${tab==='plan'?'Create and manage your daily routine':'Your Health Journey'}`;
   $('view').innerHTML={today:todayView,plan:planView,progress:progressView,settings:settingsView}[tab]();
   document.querySelector('.tabs').innerHTML=[['today','🏠','Today'],['progress','📊','Progress'],['plan','📅','Daily plans'],['settings','⚙️','Settings']].map(([k,i,n])=>btn('tab',`<span class="ti">${i}</span><span>${n}</span>`,'',`data-n="${k}" aria-current="${tab===k}"`)).join('');
   save();
@@ -387,16 +443,17 @@ const actions={
   chgPin:()=>askPin('Verify Current Key',()=>askNewPin()),
   makerTog:()=>showMaker=!showMaker,
   cmode:b=>chartMode=b.dataset.m,
+  newPlan:()=>askConfirm('Start a new plan','Day 1 will be today. Old records are kept.',()=>{reschedulePeriod(today(),s.profile.duration);day=1;toast('New plan started')}),
   test:()=>{app.test();toast('Reminder coming in about 10 seconds')},
   perm:()=>app.settings(),
-  backup:()=>{if(app)return app.exportBackup(JSON.stringify(s,null,2));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='fitroutine-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
+  backup:()=>{const data=JSON.stringify({...s,pin:undefined},null,2);if(app)return app.exportBackup(data);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='fitroutine-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
   import:()=>$('file').click()
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){actions[b.dataset.a](b);render()}});
 document.addEventListener('change',async e=>{
   const c=e.target.dataset.c;
   if(c==='day'){day=+e.target.value;render()}
-  if(c==='file'){try{const x=JSON.parse(await e.target.files[0].text());if(!x.profile||!x.plans||!x.logs||!Array.isArray(x.weights))throw 0;if(confirm('Replace current data with this backup?')){s=x;day=dayNow();tab='today';render()}}catch{toast('That is not a valid backup file')}e.target.value=''}
+  if(c==='file'){try{const x=JSON.parse(await e.target.files[0].text());if(!x.profile||!x.plans||!x.logs||!Array.isArray(x.weights))throw 0;if(confirm('Replace current data with this backup?')){s=normalize({...x,pin:s.pin});day=dayNow();tab='today';render()}}catch{toast('That is not a valid backup file')}e.target.value=''}
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();const form=e.target,f=Object.fromEntries(new FormData(form));
@@ -404,30 +461,32 @@ document.addEventListener('submit',e=>{
   if(form.dataset.f==='newpin'){s.pin=f.pin.trim();$('dlg').close();toast('Security key updated');render();return}
   if(form.dataset.f==='task'){const id=form.dataset.id;askConfirm(id?'Update Activity':'Add Activity',id?'Save changes to this activity?':'Add this new activity?',()=>{const t=plan().find(x=>x.id===id);if(t)Object.assign(t,f);else plan().push({id:uid(),...f});toast('Saved')});return}
   if(form.dataset.f==='weight'){askConfirm('Save Measurement',`Save ${f.kg} kg on ${fmtDate(f.date)}?`,()=>{s.weights.push(f);s.weights.sort((a,b)=>a.date.localeCompare(b.date));toast('Measurement saved')});return}
-  if(form.dataset.f==='profile'){askConfirm('Save Profile','Update your profile and goals?',()=>{for(const k of ['age','height','weight','target','waist','targetWaist','duration','water'])f[k]=f[k]?Number(f[k]):'';f.duration=Math.floor(f.duration);f.water=Math.floor(f.water);Object.assign(s.profile,f);day=dayNow();toast('Profile saved')});return}
+  if(form.dataset.f==='profile'){askConfirm('Save Profile','Update your profile and goals?',()=>{for(const k of ['age','height','weight','target','waist','targetWaist','duration','water'])f[k]=f[k]?Number(f[k]):'';f.duration=Math.floor(f.duration);f.water=Math.floor(f.water);const{start,duration,...rest}=f;Object.assign(s.profile,rest);reschedulePeriod(start||s.profile.start,Math.min(365,Math.max(1,duration||30)));day=dayNow();toast('Profile saved')});return}
   if(form.dataset.f==='maker'){
     const{scope,startDay,...o}=f,w=mins(o.wake),a=mins(o.eat),b=mins(o.fast),sd=+startDay||day;
     if(!(w<a&&a+120<=b&&b<mins(o.sleep)))return toast('Check times: wake, first meal, finish eating (2+ hours later), then sleep');
-    askConfirm('Make New Plan',`Apply new plan starting Day ${sd}?`,()=>{o.walk=+o.walk;const old=JSON.stringify(s);s.maker=o;s.profile.eat=o.eat;s.profile.fast=o.fast;let n=0;for(let i=sd;i<=(scope==='future'?s.profile.duration:sd);i++)if(!used(i)){s.plans[i]=build(i,o);n++}day=sd;showMaker=false;toast(n?`Plan made for ${n} day${n>1?'s':''}`:'No change: this day already has ticks',n?()=>s=JSON.parse(old):null)});return;
+    askConfirm('Make New Plan',`Apply new plan starting Day ${sd}?`,()=>{o.walk=+o.walk;const old=JSON.stringify(s);if(scope==='future'){s.maker=o;s.profile.eat=o.eat;s.profile.fast=o.fast}let n=0;for(let i=sd;i<=(scope==='future'?s.profile.duration:sd);i++)if(!used(i)){s.plans[i]=build(i,o);n++}day=sd;showMaker=false;toast(n?`Plan made for ${n} day${n>1?'s':''}`:'No change: this day already has ticks',n?()=>s=JSON.parse(old):null)});return;
   }
   render();
 });
 render();
 (()=>{const d=dayNow(),a=plan(d),l=log(d),done=a.filter(t=>l.done[t.id]).length,p=pct(d),cw=s.weights.at(-1)?.kg??s.profile.weight,st=streak(),pd=s.profile.start>today()?0:d,dp=Math.round(pd/Math.max(1,s.profile.duration)*100),sc=$('spCard');if(sc)sc.innerHTML=`<div class="row between" style="margin-bottom:10px"><div class="row" style="gap:10px"><div class="sp-av">🏃</div><div><div style="font-size:16px;font-weight:700">Hi ${esc(s.profile.name)} 👋</div><div style="font-size:12px;opacity:.85">Every small step counts!</div></div></div><div style="font-size:12px;opacity:.92">📅 ${s.profile.start>today()?'Starts '+fmtDate(s.profile.start):`Day ${d} of ${s.profile.duration}`}</div></div><div class="row between" style="font-size:13.5px"><span>Today's Progress</span><b style="font-size:17px;color:#7ef58a">${p}%</b></div><div class="sp-bar"><i style="width:${p}%"></i></div><div class="row between" style="font-size:12.5px"><span>Target Days (${pd} / ${s.profile.duration})</span><b style="font-size:14px;color:#fde047">${dp}%</b></div><div class="sp-bar"><i style="width:${dp}%;background:linear-gradient(90deg,#facc15,#fde047)"></i></div><div class="sp-stats"><div><div>✅</div><b>${done}/${a.length}</b><small>Today Tasks</small></div><div><div>🔥</div><b>${st} ${st===1?'Day':'Days'}</b><small>Streak</small></div><div><div>💧</div><b>${l.water}/${s.profile.water}</b><small>Water</small></div><div><div>⚖️</div><b>${esc(cw)} kg</b><small style="opacity:.95"><span style="color:#fff">Target weight:</span> <b style="display:inline;font-size:13.5px;color:#7ef58a;font-weight:800">${esc(s.profile.target)} kg</b></small></div></div><div class="sp-quote">🌿 Progress, not perfection. Keep going!</div>`})();
-let spRem=10000,spAt=Date.now(),spTmr=null,spDown=0;
+let spRem=1800,spAt=Date.now(),spTmr=null,spDown=0;
 function hideSplash(){clearTimeout(spTmr);const sp=$('splash');if(!sp||sp.classList.contains('hide'))return;sp.classList.add('hide');setTimeout(()=>sp.remove(),700)}
 function spStart(){clearTimeout(spTmr);spAt=Date.now();spTmr=setTimeout(hideSplash,spRem)}
 function spPause(){clearTimeout(spTmr);spRem=Math.max(800,spRem-(Date.now()-spAt));spDown=Date.now();const im=$('splash')?.querySelector('img');if(im)im.style.animationPlayState='paused'}
 function spResume(up){const im=$('splash')?.querySelector('img');if(im)im.style.animationPlayState='running';if(up&&Date.now()-spDown<250)return hideSplash();spStart()}
-spStart();
+if(window.Android?.isAlarmRinging?.())$('splash')?.remove();else spStart();
 let mState=null,holdTmr=null,holdPct=0;
 function openMission(title,taskId,waterN){
   const m=s.mission||{};
   if(!taskId&&!waterN&&!m.noStop&&!m.shake&&!m.math&&!m.hold){app?.stopAlarm?.();return}
-  if(mState&&mState.open)return;
+  if(mState&&mState.open&&(taskId||waterN||!(mState.taskId||mState.waterN)))return;
+  $('splash')?.remove();
   const a=12+Math.floor(Math.random()*25),b=11+Math.floor(Math.random()*25);
   mState={open:true,title:title||'FitRoutine Alarm',taskId:taskId||'',waterN:waterN||0,shakes:0,shakeNeed:15,a,b,ans:a+b,mathOk:!m.math,holdOk:!m.hold};
-  if(m.shake)app?.startShake?.();
+  if(!taskId&&!waterN){try{mState.alarm=JSON.parse(app?.getAlarmInfo?.()||'null')}catch{}}
+  if(m.shake){if(app?.canShake&&!app.canShake())mState.shakes=mState.shakeNeed;else app?.startShake?.()}
   renderMission();
 }
 function renderMission(){
@@ -438,29 +497,50 @@ function renderMission(){
   el.innerHTML=`<div class="m-card">
     <div class="row between"><div style="font-size:12px;font-weight:700;color:#0d6b47">${mState.waterN?'💧 LOG WATER':mState.taskId?'✅ COMPLETE ACTIVITY':'⏰ ALARM RINGING'}</div>${isTask?`<button type="button" class="icon-btn" onclick="cancelMission()" aria-label="Cancel">✕</button>`:''}</div>
     <h2 style="margin:4px 0 10px">${esc(mState.title)}</h2>
-    ${m.shake?`<div class="m-step ${shakeOk?'ok':''}"><b>1. Shake / Move your phone (${Math.min(mState.shakes,mState.shakeNeed)} / ${mState.shakeNeed})</b><div class="m-bar"><i style="width:${Math.min(100,mState.shakes/mState.shakeNeed*100)}%"></i></div></div>`:''}
+    ${m.shake?`<div id="shakeStep" class="m-step ${shakeOk?'ok':''}"><b>Shake / Move your phone (<span id="shakeN">${Math.min(mState.shakes,mState.shakeNeed)}</span> / ${mState.shakeNeed})</b><div class="m-bar"><i style="width:${Math.min(100,mState.shakes/mState.shakeNeed*100)}%"></i></div></div>`:''}
     ${m.math?`<div class="m-step ${mState.mathOk?'ok':''}"><b>Solve: ${mState.a} + ${mState.b} = ?</b>${mState.mathOk?' <span style="color:#0d6b47">✓ Solved</span>':`<div class="row" style="margin-top:6px"><input id="mAns" type="number" inputmode="numeric" placeholder="Answer"><button type="button" class="primary" onclick="checkMath()">Check</button></div>`}</div>`:''}
     ${m.hold?`<div class="m-step ${mState.holdOk?'ok':''}"><b>${mState.holdOk?'✓ Confirmed!':'Hold button for 3 seconds to confirm'}</b>${mState.holdOk?'':`<button type="button" class="hold-btn" style="margin-top:8px" onpointerdown="startHold()" onpointerup="endHold()" onpointercancel="endHold()" onpointerleave="endHold()"><i id="hBar" style="width:${holdPct}%"></i><span>Hold "I Did It" (3s)</span></button>`}</div>`:''}
-    <button type="button" class="primary pill-btn" style="margin-top:10px;opacity:${ready?1:.45}" ${ready?'':'disabled'} onclick="finishMission()">${ready?(mState.waterN?'✓ Save Water':mState.taskId?'✓ Mark Activity Done':'✓ Stop Alarm & Mark Done'):'Complete challenge above'}</button>
+    <button type="button" id="mDone" class="primary pill-btn" style="margin-top:10px;opacity:${ready?1:.45}" ${ready?'':'disabled'} onclick="finishMission()">${ready?(mState.waterN?'✓ Save Water':mState.taskId?'✓ Mark Activity Done':'✓ Stop Alarm & Mark Done'):'Complete challenge above'}</button>
   </div>`;
 }
 window.cancelMission=()=>{clearInterval(holdTmr);mState=null;$('mission').hidden=true;app?.stopShake?.()};
-window.onShakeStep=()=>{if(!mState||!mState.open)return;mState.shakes++;renderMission()};
+window.onShakeStep=()=>{
+  if(!mState||!mState.open||!$('shakeN'))return;
+  mState.shakes=Math.min(mState.shakeNeed,mState.shakes+1);
+  // Update in place so a typed answer or a held button is not lost.
+  $('shakeN').textContent=mState.shakes;$('shakeStep').querySelector('i').style.width=mState.shakes/mState.shakeNeed*100+'%';
+  if(mState.shakes>=mState.shakeNeed){
+    $('shakeStep').classList.add('ok');app?.stopShake?.();
+    if(mState.mathOk&&mState.holdOk){const b=$('mDone');b.disabled=false;b.style.opacity=1;b.textContent=mState.waterN?'✓ Save Water':mState.taskId?'✓ Mark Activity Done':'✓ Stop Alarm & Mark Done'}
+  }
+};
 window.checkMath=()=>{const v=Number($('mAns')?.value);if(v===mState.ans){mState.mathOk=true;renderMission()}else toast('Try again')};
 window.startHold=()=>{if(!mState||mState.holdOk)return;clearInterval(holdTmr);holdPct=0;holdTmr=setInterval(()=>{holdPct=Math.min(100,holdPct+5);const b=$('hBar');if(b)b.style.width=holdPct+'%';if(holdPct>=100){clearInterval(holdTmr);mState.holdOk=true;renderMission()}},150)};
 window.endHold=()=>{clearInterval(holdTmr);holdPct=0;const b=$('hBar');if(b)b.style.width='0%'};
 window.finishMission=()=>{
   if(!mState)return;
-  const t=mState.title,tid=mState.taskId,wn=mState.waterN;mState=null;$('mission').hidden=true;
+  const tid=mState.taskId,wn=mState.waterN,info=mState.alarm;mState=null;$('mission').hidden=true;
   app?.stopShake?.();
   if(wn){log().water=wn;render();toast('Water logged!')}
   else if(tid){log().done[tid]=true;render();toast('Activity completed!')}
-  else{app?.stopAlarm?.();const item=plan(dayNow()).find(x=>x.name===t&&!log(dayNow()).done[x.id]);if(item){log(dayNow()).done[item.id]=true;render()}toast('Great job! Alarm stopped.')}
+  else{
+    app?.stopAlarm?.();
+    if(info?.task&&info.date){
+      const d=Math.round((new Date(info.date)-new Date(s.profile.start))/864e5)+1;
+      const item=d>=1&&d<=s.profile.duration&&plan(d).find(x=>x.id===info.task);
+      if(item&&!log(d).done[item.id]){log(d).done[item.id]=true;if(isWater(item.name))log(d).water=Math.min(20,log(d).water+1)}
+    }
+    render();toast('Great job! Alarm stopped.');
+  }
 };
-window.onAlarmState=(ringing,title)=>{if(ringing)openMission(title);else if(mState){mState=null;$('mission').hidden=true;app?.stopShake?.()}};
+window.onAlarmState=(ringing,title)=>{if(ringing)openMission(title);else if(mState&&!mState.taskId&&!mState.waterN){mState=null;$('mission').hidden=true;app?.stopShake?.()}};
 if(app?.isAlarmRinging?.())openMission(app.getAlarmTitle?.());
 setInterval(()=>{if(app?.isAlarmRinging?.()&&(!mState||!mState.open))openMission(app.getAlarmTitle?.())},1200);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){sent='';day=dayNow();render();if(app?.isAlarmRinging?.())openMission(app.getAlarmTitle?.())}});
+let typing=false;
+document.addEventListener('input',e=>{if($('view').contains(e.target))typing=true});
+document.addEventListener('submit',()=>typing=false);
+document.addEventListener('click',e=>{if(e.target.closest('[data-a=tab],[data-a=goSettings]'))typing=false},true);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){sent='';if(typing||$('dlg').open)save();else{day=dayNow();render()}if(app?.isAlarmRinging?.())openMission(app.getAlarmTitle?.())}});
 </script>
 </body>
 </html>

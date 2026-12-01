@@ -32,6 +32,8 @@ public class AlarmService extends Service {
 
     private static volatile boolean ringing = false;
     private static volatile String currentTitle = "";
+    private static volatile String currentTask = "";
+    private static volatile String currentDate = "";
 
     private MediaPlayer player;
     private Ringtone ringtone;
@@ -40,7 +42,8 @@ public class AlarmService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable autoStop = () -> {
         if (ringing && getSharedPreferences("reminders", MODE_PRIVATE).getBoolean("nag", false)) {
-            Reminders.set(this, Reminders.NAG_ID, System.currentTimeMillis() + 120_000L, currentTitle);
+            Reminders.set(this, Reminders.NAG_ID, System.currentTimeMillis() + 120_000L, currentTitle,
+                    currentTask, currentDate, true);
         }
         stopAlarm();
     };
@@ -63,6 +66,14 @@ public class AlarmService extends Service {
         return currentTitle;
     }
 
+    static String getCurrentInfo() {
+        try {
+            return new org.json.JSONObject().put("task", currentTask).put("date", currentDate).toString();
+        } catch (org.json.JSONException e) {
+            return "{}";
+        }
+    }
+
     static void stop(Context c) {
         Reminders.cancelOne(c, Reminders.NAG_ID);
         Intent i = new Intent(c, AlarmService.class).setAction(ACTION_STOP);
@@ -81,6 +92,10 @@ public class AlarmService extends Service {
         String title = intent != null ? intent.getStringExtra("title") : null;
         if (title == null || title.isEmpty()) title = "Time for your routine";
         currentTitle = title;
+        String task = intent != null ? intent.getStringExtra("task") : null;
+        String date = intent != null ? intent.getStringExtra("date") : null;
+        currentTask = task == null ? "" : task;
+        currentDate = date == null ? "" : date;
 
         createAlarmChannel();
         Notification notif = buildNotification(title);
@@ -114,6 +129,11 @@ public class AlarmService extends Service {
                 this, 0, new Intent(this, MainActivity.class),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
+        PendingIntent fullScreen = PendingIntent.getActivity(
+                this, 2, new Intent(this, MainActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+
         boolean noStop = getSharedPreferences("reminders", MODE_PRIVATE).getBoolean("noStop", false);
         Notification.Builder b = new Notification.Builder(this, ALARM_CHANNEL)
                 .setSmallIcon(R.drawable.bell)
@@ -122,7 +142,8 @@ public class AlarmService extends Service {
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setOngoing(true)
                 .setAutoCancel(!noStop)
-                .setContentIntent(open);
+                .setContentIntent(open)
+                .setFullScreenIntent(fullScreen, true);
 
         if (!noStop) {
             Intent stopIntent = new Intent(this, AlarmService.class).setAction(ACTION_STOP);

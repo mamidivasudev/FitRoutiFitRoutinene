@@ -15,10 +15,12 @@ public class ReminderReceiver extends BroadcastReceiver {
     public void onReceive(Context c, Intent in) {
         boolean alarmMode = c.getSharedPreferences("reminders", Context.MODE_PRIVATE)
                 .getBoolean("alarmMode", true);
-        if (alarmMode) {
+        if (alarmMode && in.getBooleanExtra("loud", true)) {
             Intent svc = new Intent(c, AlarmService.class)
                     .setAction(AlarmService.ACTION_START)
                     .putExtra("title", in.getStringExtra("title"))
+                    .putExtra("task", in.getStringExtra("task"))
+                    .putExtra("date", in.getStringExtra("date"))
                     .putExtra("id", in.getIntExtra("id", 0));
             try {
                 c.startForegroundService(svc);
