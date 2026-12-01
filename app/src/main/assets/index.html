@@ -250,8 +250,11 @@ function sync(){if(!app)return;app.setAlarmMode?.(s.alarm!==false);const m=s.mis
 function save(){sync();try{localStorage.setItem(KEY,JSON.stringify(s))}catch{toast('Could not save in this browser. Export a backup.')}}
 function toast(msg,undo){clearTimeout(timer);undoFn=undo;$('toast').innerHTML=`<span>${esc(msg)}</span>${undo?'<button data-a="undo">Undo</button>':''}`;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,5000)}
 const btn=(a,text,cls='',extra='')=>`<button type="button" class="${cls}" data-a="${a}" ${extra}>${text}</button>`;
+const syncT12=el=>{const w=el.closest('label'),s=w.querySelectorAll('select'),h=+s[0].value%12+(s[2].value==='PM'?12:0);w.querySelector('input').value=String(h).padStart(2,'0')+':'+s[1].value};
 const field=(label,name,type,value,extra='')=>type==='date'
   ?`<label>${label}<div class="date-wrap"><span class="dv">${esc(fmtDate(value))}</span><span>📅</span><input name="${name}" type="date" value="${esc(value)}" ${extra} onchange="this.parentNode.querySelector('.dv').textContent=fmtDate(this.value)"></div></label>`
+  :type==='time'
+  ?(()=>{const[hh,mm]=String(value||'08:00').split(':').map(Number),h12=(hh%12)||12,ap=hh<12?'AM':'PM',sel='padding:6px 2px;text-align:center;font-size:13.5px';return `<label>${label}<input type="hidden" name="${name}" value="${esc(value)}"><div class="row" style="gap:4px"><select style="${sel}" onchange="syncT12(this)">${Array.from({length:12},(_,i)=>i+1).map(n=>`<option value="${n}" ${n===h12?'selected':''}>${String(n).padStart(2,'0')}</option>`).join('')}</select><select style="${sel}" onchange="syncT12(this)">${Array.from({length:60},(_,i)=>String(i).padStart(2,'0')).map(m=>`<option value="${m}" ${+m===mm?'selected':''}>${m}</option>`).join('')}</select><select style="${sel}" onchange="syncT12(this)"><option ${ap==='AM'?'selected':''}>AM</option><option ${ap==='PM'?'selected':''}>PM</option></select></div></label>`})()
   :`<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
 function dateOf(d){const k=dateKey(d);return k?fmtDate(k):''}
 function iconOf(name){
@@ -464,9 +467,10 @@ function editor(id){
   $('dlg').innerHTML=`<form data-f="task" data-id="${esc(id||'')}" class="grid">
     <div class="row between full"><h2 style="margin:0">${id?'Edit':'Add'} activity · Day ${day}</h2><div class="row" style="gap:4px">${id?btn('del','🗑️','icon-btn',`data-id="${esc(id)}" aria-label="Delete"`):''}${btn('close','✕','icon-btn','aria-label="Close"')}</div></div>
     <input type="hidden" name="time" id="edTime" value="${esc(t.time)}">
-    <div class="tstep">
-      <div class="tbox"><small>HOUR (<span id="edAm">${nice(t.time)}</span>)</small><div class="tctrl"><button type="button" onclick="stepTime(-60)">−</button><b id="edH">${String(hh).padStart(2,'0')}</b><button type="button" onclick="stepTime(60)">+</button></div></div>
+    <div class="tstep" style="grid-template-columns:1fr 1fr auto">
+      <div class="tbox"><small>HOUR</small><div class="tctrl"><button type="button" onclick="stepTime(-60)">−</button><b id="edH">${String((hh%12)||12).padStart(2,'0')}</b><button type="button" onclick="stepTime(60)">+</button></div></div>
       <div class="tbox"><small>MINUTE</small><div class="tctrl"><button type="button" onclick="stepTime(-1)">−</button><b id="edM">${String(mm).padStart(2,'0')}</b><button type="button" onclick="stepTime(1)">+</button></div></div>
+      <div class="tbox" style="display:flex;flex-direction:column;justify-content:space-between"><small>PERIOD</small><button type="button" id="edAm" onclick="stepTime(720)" style="min-height:36px;padding:0 12px;font-weight:800;color:#0d6b47;background:#fff">${hh<12?'AM':'PM'}</button></div>
     </div>
     <label class="full">Activity<input name="name" required value="${esc(t.name)}"></label>
     <button class="primary full pill-btn">✓ Save</button>
@@ -476,9 +480,9 @@ function editor(id){
 }
 window.stepTime=delta=>{
   const inp=$('edTime');if(!inp)return;
-  const n=((mins(inp.value)+delta)%1440+1440)%1440,v=clock(n);
+  const n=((mins(inp.value)+delta)%1440+1440)%1440,v=clock(n),h=n/60|0;
   inp.value=v;
-  $('edH').textContent=v.slice(0,2);$('edM').textContent=v.slice(3,5);$('edAm').textContent=nice(v);
+  $('edH').textContent=String((h%12)||12).padStart(2,'0');$('edM').textContent=String(n%60).padStart(2,'0');$('edAm').textContent=h<12?'AM':'PM';
 };
 let pinCb=null,confirmCb=null;
 function askConfirm(title,msg,cb){
