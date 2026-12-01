@@ -90,6 +90,9 @@ dialog{border:0;border-radius:18px;padding:18px;width:min(420px,92vw);color:inhe
 #splash{position:fixed;inset:0;z-index:999;background:#0a5c3c;display:grid;place-items:center;overflow:hidden;transition:opacity .65s ease,transform .65s ease}
 #splash img{width:100%;height:100%;object-fit:cover;animation:spZoom 4.7s ease-out forwards}
 #splash.hide{opacity:0;transform:scale(1.03);pointer-events:none}
+.sp-card{position:absolute;left:16px;right:16px;bottom:26px;max-width:460px;margin:auto;background:rgba(9,45,31,.82);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.22);border-radius:18px;padding:13px 15px;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.sp-bar{height:8px;background:rgba(255,255,255,.2);border-radius:999px;overflow:hidden;margin:8px 0}.sp-bar i{display:block;height:100%;background:#4ade80;border-radius:999px}
+.sp-meta{display:flex;justify-content:space-between;gap:8px;font-size:12px;opacity:.92;flex-wrap:wrap}
 @keyframes spZoom{from{transform:scale(1)}to{transform:scale(1.05)}}
 .tog-list{display:grid;gap:6px;margin-top:10px}.tog-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#f7faf8;border:1px solid #dde8e2;border-radius:12px;font-size:13px}
 .tog-pill{min-height:30px;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid #cddbd3;background:#fff;color:var(--mu)}.tog-pill.on{background:var(--g);border-color:var(--g);color:#fff}
@@ -105,7 +108,7 @@ svg{width:100%;height:auto}
 </style>
 </head>
 <body>
-<div id="splash" onclick="hideSplash()"><img src="splash.jpg" alt="FitRoutine Sunrise Motivation"></div>
+<div id="splash" onclick="hideSplash()"><img src="splash.jpg" alt="FitRoutine Sunrise Motivation"><div id="spCard" class="sp-card"></div></div>
 <header class="hero">
   <div class="hero-row">
     <div><h1 id="hello">FitRoutine</h1><div class="sub" id="sub"></div></div>
@@ -377,6 +380,7 @@ document.addEventListener('submit',e=>{
   render();
 });
 render();
+(()=>{const d=dayNow(),a=plan(d),l=log(d),done=a.filter(t=>l.done[t.id]).length,p=pct(d),cw=s.weights.at(-1)?.kg??s.profile.weight,sc=$('spCard');if(sc)sc.innerHTML=`<div class="row between"><b>Hi ${esc(s.profile.name)} 👋</b><span style="font-size:12px;opacity:.9">${s.profile.start>today()?'Starts '+fmtDate(s.profile.start):`Day ${d} of ${s.profile.duration}`}</span></div><div class="sp-bar"><i style="width:${p}%"></i></div><div class="sp-meta"><span>✅ ${p}% (${done}/${a.length})</span><span>🔥 ${streak()}d</span><span>💧 ${l.water}/${s.profile.water}</span><span>⚖️ ${esc(cw)}→${esc(s.profile.target)} kg</span></div>`})();
 function hideSplash(){const sp=$('splash');if(!sp||sp.classList.contains('hide'))return;sp.classList.add('hide');setTimeout(()=>sp.remove(),700)}
 setTimeout(hideSplash,4000);
 let mState=null,holdTmr=null,holdPct=0;
