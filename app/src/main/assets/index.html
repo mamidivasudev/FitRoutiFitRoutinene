@@ -430,8 +430,7 @@ function settingsView(){
     <div class="row wrap">${btn('remind',s.remind!==false?'🔔 Turn Off':'🔔 Turn On','primary')}${btn('alarm',s.alarm!==false?'Use Single Chime':'Use Continuous Alarm')}${btn('test','⏱️ Test Reminder (10s)')}</div>
     ${btn('perm','<span>⚙️ Phone Notification Settings</span><span>›</span>','link-row')}
     ${btn('chgPin','<span>🔐 Change Security Key</span><span>›</span>','link-row')}
-    <div style="font-weight:700;font-size:13.5px;margin-top:12px">🛡️ Anti-Lazy Alarm Missions</div>
-    <div class="muted">Require challenges before stopping the alarm</div>
+    <div class="row between" style="margin-top:12px"><div><div style="font-weight:700;font-size:13.5px">🛡️ Anti-Lazy Alarm Missions</div><div class="muted">Require challenges before stopping the alarm</div></div>${(()=>{const on=['noStop','shake','math','hold','nag'].some(k=>s.mission[k]);return btn('mtogAll',on?'All On':'All Off','tog-pill'+(on?' on':''))})()}</div>
     <div class="tog-list">${[
       ['allLoud','🔊 Loud Alarm for All Tasks'],
       ['noStop','🚫 Hide Notification Stop Button'],
@@ -508,6 +507,7 @@ const actions={
   mood:b=>{const m=b.dataset.m;log().mood=log().mood===m?'':m},
   bkLater:()=>{s.lastBackup=today();toast('Backup reminder snoozed for 7 days')},
   mtog:b=>{const k=b.dataset.k;askPin('Mission Lock',()=>{s.mission[k]=k==='allLoud'?s.mission[k]===false:!s.mission[k]})},
+  mtogAll:()=>askPin('All Missions Lock',()=>{const on=!['noStop','shake','math','hold','nag'].some(k=>s.mission[k]);for(const k of ['noStop','shake','math','hold','nag'])s.mission[k]=on}),
   chgPin:()=>askPin('Verify Current Key',()=>askNewPin()),
   resetPlans:()=>askPin('Reset Daily Plans',()=>askConfirm('Reset Daily Plans','Reset all daily plans back to the default schedule?',()=>{s.plans={};delete s.maker;toast('Daily plans reset')})),
   makerTog:()=>showMaker=!showMaker,
