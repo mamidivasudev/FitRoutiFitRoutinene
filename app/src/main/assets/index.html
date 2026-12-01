@@ -197,7 +197,7 @@ function normalize(x){
   p.name=String(p.name);p.gender=['Female','Male','Other'].includes(p.gender)?p.gender:base.profile.gender;
   for(const k of ['eat','fast'])if(!/^\d\d:\d\d$/.test(p[k]))p[k]=base.profile[k];
   if(!/^\d{4}-\d\d-\d\d$/.test(p.start))p.start=today();
-  const tasks=list=>(Array.isArray(list)?list:[]).filter(t=>t&&/^\d\d:\d\d$/.test(t.time)&&t.name).map(t=>({id:String(t.id||uid()),time:t.time,name:String(t.name)}));
+  const tasks=list=>(Array.isArray(list)?list:[]).filter(t=>t&&/^\d\d:\d\d$/.test(t.time)&&t.name).map(t=>({id:String(t.id||uid()),time:t.time,name:String(t.name),...(t.notify===false?{notify:false}:{})}));
   const plans={},logs={};
   for(const [k,v] of Object.entries(obj(x.plans)))plans[k]=tasks(v);
   for(const [k,v] of Object.entries(obj(x.logs)))logs[k]={done:obj(v?.done),water:Number(v?.water)||0,mood:v?.mood?String(v.mood):''};
@@ -239,7 +239,7 @@ function reminders(){
       const base=dateKey(d),done=s.logs[d]?.done||{};
       for(const t of s.plans[d]||build(d,opts())){
         const at=new Date(base+'T'+t.time+':00').getTime();
-        if(at>now&&at<now+14*864e5&&!done[t.id])out.push({at,title:t.name,task:t.id,date:base,loud:(s.mission?.allLoud!==false)||isLoud(t.name)});
+        if(t.notify!==false&&at>now&&at<now+14*864e5&&!done[t.id])out.push({at,title:t.name,task:t.id,date:base,loud:(s.mission?.allLoud!==false)||isLoud(t.name)});
       }
     }
     out.sort((a,b)=>a.at-b.at);out.splice(399);
@@ -334,8 +334,8 @@ function todayView(){
     ${a.map(t=>{const[title,desc]=splitName(t.name),lk=!l.done[t.id]&&isPastLocked(t);return `<div id="act-${esc(t.id)}" class="sched-item ${l.done[t.id]?'done':''} ${t===next?'next':''}">
       <span class="tpill">${nice(t.time)}</span>
       <span class="emo">${iconOf(t.name)}</span>
-      <div class="sbody" data-a="tick" data-id="${esc(t.id)}"><div class="sname">${esc(title)}</div>${desc?`<div class="sdesc">${esc(desc)}</div>`:''}</div>
-      ${btn('edit','✏️','icon-btn',`data-id="${esc(t.id)}" aria-label="Edit"`)}
+      <div class="sbody" data-a="tick" data-id="${esc(t.id)}"><div class="sname">${esc(title)}${t.notify===false?' 🔕':''}</div>${desc?`<div class="sdesc">${esc(desc)}</div>`:''}</div>
+      ${btn('actMenu','⋮','icon-btn',`data-id="${esc(t.id)}" aria-label="Options" style="font-size:18px;font-weight:800"`)}
       ${lk?btn('tick','🔒','icon-btn',`data-id="${esc(t.id)}" aria-label="Locked"`):btn('tick','✓','chk',`data-id="${esc(t.id)}" aria-pressed="${!!l.done[t.id]}" aria-label="Mark done"`)}
     </div>`}).join('')}
   </div>`;
@@ -353,7 +353,7 @@ function planView(){
   :`<div style="margin:6px 0 10px">${btn('makerTog','🪄 Make My New Plan','primary pill-btn')}</div>`}
   ${dayBar()}
   <div class="card"><div class="row between" style="margin-bottom:8px"><h2 style="margin:0">📋 Day ${day} Activities</h2><span class="badge">${a.length} Activities</span></div>
-  ${a.map(t=>{const[title,desc]=splitName(t.name);return `<div class="sched-item"><span class="tpill">${nice(t.time)}</span><span class="emo">${iconOf(t.name)}</span><div class="sbody" data-a="edit" data-id="${esc(t.id)}"><div class="sname">${esc(title)}</div>${desc?`<div class="sdesc">${esc(desc)}</div>`:''}</div>${btn('edit','✏️','icon-btn',`data-id="${esc(t.id)}" aria-label="Edit"`)}</div>`}).join('')||'<p class="muted">No activities yet.</p>'}
+  ${a.map(t=>{const[title,desc]=splitName(t.name);return `<div class="sched-item"><span class="tpill">${nice(t.time)}</span><span class="emo">${iconOf(t.name)}</span><div class="sbody" data-a="edit" data-id="${esc(t.id)}"><div class="sname">${esc(title)}${t.notify===false?' 🔕':''}</div>${desc?`<div class="sdesc">${esc(desc)}</div>`:''}</div>${btn('actMenu','⋮','icon-btn',`data-id="${esc(t.id)}" aria-label="Options" style="font-size:18px;font-weight:800"`)}</div>`}).join('')||'<p class="muted">No activities yet.</p>'}
   <div class="row wrap" style="margin-top:10px">${btn('add','+ Add activity','primary')}${btn('copy','Copy this day to later days')}</div></div>`;
 }
 function chart(){
@@ -477,11 +477,19 @@ function editor(id){
       <div class="twheel" id="wA" style="width:58px"><div class="twheel-pad"></div><div class="twheel-item" data-v="AM">AM</div><div class="twheel-item" data-v="PM">PM</div><div class="twheel-pad"></div></div>
     </div>
     <label class="full">Activity<input name="name" required value="${esc(t.name)}"></label>
+    <input type="hidden" name="notify" id="edNotify" value="${t.notify!==false?'1':'0'}">
+    <div class="tog-row full"><span>🔔 Alarm / Notification</span><button type="button" class="tog-pill${t.notify!==false?' on':''}" onclick="const i=$('edNotify'),on=i.value==='0';i.value=on?'1':'0';this.textContent=on?'On':'Off';this.classList.toggle('on',on)">${t.notify!==false?'On':'Off'}</button></div>
     <button class="primary full pill-btn">✓ Save</button>
     <div class="tog-row" style="margin-top:10px"><span>🎯 Target Weight Flying Banner</span>${btn('flyTog',s.fly!==false?'On':'Off','tog-pill'+(s.fly!==false?' on':''))}</div>
   </form>`;
   $('dlg').showModal();
   initWheel(hh,mm);
+}
+function actMenu(id){
+  const t=plan().find(x=>x.id===id);if(!t)return;
+  const on=t.notify!==false;
+  $('dlg').innerHTML=`<div class="grid"><div class="row between full"><h2 style="margin:0">${iconOf(t.name)} ${esc(splitName(t.name)[0])}</h2>${btn('close','✕','icon-btn','aria-label="Close"')}</div><div class="muted full" style="margin-top:-4px">⏰ ${nice(t.time)}</div>${btn('edit','✏️ Edit Activity','full',`data-id="${esc(id)}" style="text-align:left;font-weight:600"`)}${btn('togNotify',`${on?'🔔 Alarm: On':'🔕 Alarm: Off'}`,'full',`data-id="${esc(id)}" style="text-align:left;font-weight:600;color:${on?'#0d6b47':'#66786f'}"`)}${btn('del','🗑️ Delete Activity','full',`data-id="${esc(id)}" style="text-align:left;font-weight:600;background:#fee2e2;color:#dc2626;border-color:#fecaca"`)}</div>`;
+  $('dlg').showModal();
 }
 function initWheel(hh,mm){
   const H=38,wh=$('wH'),wm=$('wM'),wa=$('wA');
@@ -527,7 +535,8 @@ const actions={
   prev:()=>day=Math.max(1,day-1),next:()=>day=Math.min(s.profile.duration,day+1),
   tick:b=>{const id=b.dataset.id,d=log().done,m=s.mission||{},t=plan().find(x=>x.id===id);if(!d[id]&&t&&isPastLocked(t))return toast('🔒 Past activity locked (time passed)');if(!d[id]&&(m.shake||m.math||m.hold)){openMission(t?.name||'Complete Activity',id);return}d[id]=!d[id]},
   water:b=>{const n=+b.dataset.n,cur=log().water,m=s.mission||{};if(n>cur&&(m.shake||m.math||m.hold)){openMission(`💧 Water Intake (${n} / ${s.profile.water} glasses)`,'',n);return}log().water=cur===n?n-1:n},
-  edit:b=>editor(b.dataset.id),add:()=>editor(),close:()=>$('dlg').close(),
+  edit:b=>editor(b.dataset.id),add:()=>editor(),actMenu:b=>actMenu(b.dataset.id),close:()=>$('dlg').close(),
+  togNotify:b=>{const t=plan().find(x=>x.id===b.dataset.id);if(!t)return;t.notify=t.notify===false;$('dlg').close();toast(t.notify?'🔔 Alarm On':'🔕 Alarm Off')},
   confirmYes:()=>{$('dlg').close();confirmCb?.();confirmCb=null},
   del:b=>{const id=b.dataset.id;askConfirm('Delete Activity','Are you sure you want to delete this activity?',()=>{const d=day,old=plan().slice();s.plans[d]=old.filter(t=>t.id!==id);toast('Activity deleted',()=>s.plans[d]=old)})},
   delw:b=>{const n=+b.dataset.n;askConfirm('Delete Measurement','Are you sure you want to delete this measurement?',()=>{const[w]=s.weights.splice(n,1);toast('Measurement deleted',()=>{s.weights.push(w);s.weights.sort((a,b)=>a.date.localeCompare(b.date))})})},
@@ -561,7 +570,7 @@ document.addEventListener('submit',e=>{
   e.preventDefault();const form=e.target,f=Object.fromEntries(new FormData(form));
   if(form.dataset.f==='pin'){if(f.pin===(s.pin||'123456')){$('dlg').close();pinCb?.();pinCb=null;render()}else{const e=$('pinErr');if(e)e.hidden=false;form.pin.value='';form.pin.focus()}return}
   if(form.dataset.f==='newpin'){s.pin=f.pin.trim();$('dlg').close();toast('Security key updated');render();return}
-  if(form.dataset.f==='task'){const id=form.dataset.id;askConfirm(id?'Update Activity':'Add Activity',id?'Save changes to this activity?':'Add this new activity?',()=>{const t=plan().find(x=>x.id===id);if(t)Object.assign(t,f);else plan().push({id:uid(),...f});toast('Saved')});return}
+  if(form.dataset.f==='task'){const id=form.dataset.id,item={time:f.time,name:f.name,notify:f.notify!=='0'};askConfirm(id?'Update Activity':'Add Activity',id?'Save changes to this activity?':'Add this new activity?',()=>{const t=plan().find(x=>x.id===id);if(t)Object.assign(t,item);else plan().push({id:uid(),...item});toast('Saved')});return}
   if(form.dataset.f==='weight'){askConfirm('Save Measurement',`Save ${f.kg} kg on ${fmtDate(f.date)}?`,()=>{s.weights.push(f);s.weights.sort((a,b)=>a.date.localeCompare(b.date));toast('Measurement saved')});return}
   if(form.dataset.f==='profile'){askConfirm('Save Profile','Update your profile and goals?',()=>{for(const k of ['age','height','weight','target','waist','targetWaist','duration','water'])f[k]=f[k]?Number(f[k]):'';f.duration=Math.floor(f.duration);f.water=Math.floor(f.water);const{start,duration,...rest}=f;Object.assign(s.profile,rest);reschedulePeriod(start||s.profile.start,Math.min(365,Math.max(1,duration||30)));day=dayNow();editProf=false;toast('Profile saved')});return}
   if(form.dataset.f==='maker'){
