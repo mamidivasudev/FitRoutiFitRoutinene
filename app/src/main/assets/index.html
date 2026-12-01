@@ -326,7 +326,7 @@ function render(){
   $('hello').textContent='Hi '+s.profile.name+' 👋';
   $('sub').textContent=`${s.profile.start>today()?'Starts '+fmtDate(s.profile.start):`Day ${dayNow()} of ${s.profile.duration}`} · ${tab==='plan'?'Create and manage your daily routine':'Your Health Journey'}`;
   $('view').innerHTML={today:todayView,plan:planView,progress:progressView,settings:settingsView}[tab]();
-  document.querySelector('.tabs').innerHTML=[['today','🏠','Today'],['plan','📅','Plan'],['progress','📊','Progress'],['settings','⚙️','Settings']].map(([k,i,n])=>btn('tab',`<span class="ti">${i}</span><span>${n}</span>`,'',`data-n="${k}" aria-current="${tab===k}"`)).join('');
+  document.querySelector('.tabs').innerHTML=[['today','🏠','Today'],['progress','📊','Progress'],['plan','📅','Plan'],['settings','⚙️','Settings']].map(([k,i,n])=>btn('tab',`<span class="ti">${i}</span><span>${n}</span>`,'',`data-n="${k}" aria-current="${tab===k}"`)).join('');
   save();
 }
 function editor(id){
