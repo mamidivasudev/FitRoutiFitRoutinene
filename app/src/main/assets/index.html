@@ -274,7 +274,9 @@ function todayView(){
   const next=day===dayNow()?(a.find(t=>!l.done[t.id]&&mins(t.time)>=cur-30)||a.find(t=>!l.done[t.id])):null,g=s.profile.water;
   const o=opts(),w=o.walk||Math.min(30,15+5*Math.floor((day-1)/7)),liters=(g*0.25).toFixed(1).replace(/\.0$/,'');
   const times=re=>a.filter(t=>re.test(t.name)).map(t=>nice(t.time).replace(':00','')).join(', ')||'–';
-  return `${finished()?`<div class="card" style="background:#fff8e6;border-color:#efd588"><h2>🏁 Your ${s.profile.duration}-day plan is finished</h2><p class="muted">Reminders have stopped. Your old records are kept.</p>${btn('newPlan','Start a new plan today','primary pill-btn')}</div>`:''}<div class="pills3">
+  const curW=+(s.weights.at(-1)?.kg??s.profile.weight),left=+(curW-+s.profile.target).toFixed(1);
+  return `<div class="fly"><span>🎯 Target Weight: ${esc(s.profile.target)} kg &nbsp;•&nbsp; Current: ${esc(curW)} kg &nbsp;•&nbsp; ${left>0?`${left} kg to go! Keep going 💪`:'Target reached! 🎉'} &nbsp;•&nbsp; No sugar, stay consistent!</span></div>
+  ${finished()?`<div class="card" style="background:#fff8e6;border-color:#efd588"><h2>🏁 Your ${s.profile.duration}-day plan is finished</h2><p class="muted">Reminders have stopped. Your old records are kept.</p>${btn('newPlan','Start a new plan today','primary pill-btn')}</div>`:''}<div class="pills3">
     <div class="pill-box eat"><small>🍽️ Eating</small><b>${nice(s.profile.eat)}–${nice(s.profile.fast)}</b></div>
     <div class="pill-box fast"><small>⏱️ Fasting</small><b>${nice(s.profile.fast)}–${nice(s.profile.eat)}</b></div>
     <div class="pill-box day"><small>📅 Day ${day}/${s.profile.duration}</small><b>${dateOf(day)}</b></div>
