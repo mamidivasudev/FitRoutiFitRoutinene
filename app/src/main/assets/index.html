@@ -199,7 +199,7 @@ function normalize(x){
 }
 let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
 s=s&&s.profile?normalize(s):defaults();
-let tab='today',day,undoFn,timer,chartMode='weight',showMaker=false;
+let tab='today',day,undoFn,timer,chartMode='weight',showMaker=false,editProf=false;
 const rawDay=()=>Math.round((new Date(today())-new Date(s.profile.start))/864e5)+1||1;
 const finished=()=>rawDay()>s.profile.duration;
 function dayNow(){return Math.max(1,Math.min(s.profile.duration,rawDay()))}
@@ -388,11 +388,19 @@ function progressView(){
 }
 function settingsView(){
   const p=s.profile,F={name:'👤 Name',age:'🎂 Age',height:'📏 Height (cm)',weight:'⚖️ Starting weight (kg)',target:'🎯 Target weight (kg)',waist:'📏 Starting waist (cm)',targetWaist:'🎯 Target waist (cm)',start:'📅 Start date',duration:'🗓️ Target days'};
-  const wg=Math.min(20,Math.max(1,Math.floor(p.water||14)));
-  return `<form class="card" data-f="profile"><div class="maker-head"><h2 style="margin:0">👤 Profile</h2><div class="muted">Your personal details and goals</div></div>
-    <div class="grid">${Object.entries(F).map(([k,v])=>field(v,k,k==='name'?'text':k==='start'?'date':'number',p[k]??'',(k==='waist'||k==='targetWaist'?'':'required')+(typeof p[k]==='number'||k==='waist'||k==='targetWaist'?` min="1" step="any"${k==='duration'?' max="365"':''}`:''))).join('')}<label>⚧️ Gender<select name="gender">${['Female','Male','Other'].map(g=>`<option value="${g}" ${(p.gender||'Female')===g?'selected':''}>${g}</option>`).join('')}</select></label><label>💧 Water goal (glasses/day)<select name="water">${Array.from({length:20},(_,i)=>{const n=i+1,l=(n*0.25).toFixed(2).replace(/\.?0+$/,'');return `<option value="${n}" ${n===wg?'selected':''}>${n} ${n===1?'glass':'glasses'} (${l} L)</option>`}).join('')}</select></label><button class="primary full pill-btn">💾 Save Profile</button></div>
+  const wg=Math.min(20,Math.max(1,Math.floor(p.water||14))),wl=(wg*0.25).toFixed(2).replace(/\.?0+$/,'');
+  return `${editProf?`<form class="card" data-f="profile"><div class="maker-head row between"><div><h2 style="margin:0">👤 Profile</h2><div class="muted">Edit your personal details and goals</div></div>${btn('profTog','Cancel','','style="min-height:28px;padding:3px 10px;font-size:12px;border-radius:999px"')}</div>
+    <div class="grid">${Object.entries(F).map(([k,v])=>field(v,k,k==='name'?'text':k==='start'?'date':'number',p[k]??'',(k==='waist'||k==='targetWaist'?'':'required')+(typeof p[k]==='number'||k==='waist'||k==='targetWaist'?` min="1" step="any"${k==='duration'?' max="365"':''}`:''))).join('')}<label>⚧️ Gender<select name="gender">${['Female','Male','Other'].map(g=>`<option value="${g}" ${(p.gender||'Female')===g?'selected':''}>${g}</option>`).join('')}</select></label><label>💧 Water goal (glasses/day)<select name="water">${Array.from({length:20},(_,i)=>{const n=i+1,l=(n*0.25).toFixed(2).replace(/\.?0+$/,'');return `<option value="${n}" ${n===wg?'selected':''}>${n} ${n===1?'glass':'glasses'} (${l} L)</option>`}).join('')}</select></label><button class="primary full pill-btn">💾 Save Profile</button></div>`
+  :`<div class="card"><div class="maker-head row between"><div><h2 style="margin:0">👤 Profile</h2><div class="muted">Your personal details and goals</div></div>${btn('profTog','✏️ Edit','','style="min-height:28px;padding:3px 10px;font-size:12px;border-radius:999px"')}</div>
+    <div class="grid">${[
+      ['👤 Name',p.name],['⚧️ Gender',p.gender||'Female'],['🎂 Age',p.age],['📏 Height',p.height+' cm'],
+      ['⚖️ Starting weight',p.weight+' kg'],['🎯 Target weight',p.target+' kg'],
+      ['📏 Starting waist',p.waist?p.waist+' cm':'–'],['🎯 Target waist',p.targetWaist?p.targetWaist+' cm':'–'],
+      ['📅 Start date',fmtDate(p.start)],['🗓️ Target days',p.duration+' days'],
+      ['💧 Water goal',`${wg} ${wg===1?'glass':'glasses'} (${wl} L)`]
+    ].map(([l,v])=>`<div class="p-stat" style="text-align:left;padding:8px 10px"><small>${l}</small><b>${esc(v)}</b></div>`).join('')}</div>`}
     <div class="tog-row" style="margin-top:10px"><span>🎯 Target Weight Flying Banner</span>${btn('flyTog',s.fly!==false?'On':'Off','tog-pill'+(s.fly!==false?' on':''))}</div>
-  </form>
+  ${editProf?'</form>':'</div>'}
   ${app?`<div class="card"><h2>🔔 Reminders</h2><div class="muted" style="margin-bottom:10px">Set alerts and notifications to stay on track · <b>${s.remind!==false?'On':'Off'}</b> (${s.alarm!==false?'Continuous alarm 60s':'Single chime'})</div>
     <div class="row wrap">${btn('remind',s.remind!==false?'🔔 Turn Off':'🔔 Turn On','primary')}${btn('alarm',s.alarm!==false?'Use Single Chime':'Use Continuous Alarm')}${btn('test','⏱️ Test Reminder (10s)')}</div>
     ${btn('perm','<span>⚙️ Phone Notification Settings</span><span>›</span>','link-row')}
@@ -476,6 +484,7 @@ const actions={
   chgPin:()=>askPin('Verify Current Key',()=>askNewPin()),
   resetPlans:()=>askPin('Reset Daily Plans',()=>askConfirm('Reset Daily Plans','Reset all daily plans back to the default schedule?',()=>{s.plans={};delete s.maker;toast('Daily plans reset')})),
   makerTog:()=>showMaker=!showMaker,
+  profTog:()=>editProf=!editProf,
   cmode:b=>chartMode=b.dataset.m,
   newPlan:()=>askConfirm('Start a new plan','Day 1 will be today. Old records are kept.',()=>{reschedulePeriod(today(),s.profile.duration);day=1;toast('New plan started')}),
   test:()=>{app.test();toast('Reminder coming in about 10 seconds')},
