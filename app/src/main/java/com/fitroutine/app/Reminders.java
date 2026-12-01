@@ -1,0 +1,62 @@
+package com.fitroutine.app;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Stores the upcoming reminders and hands them to AlarmManager. */
+final class Reminders {
+    private static final int IMMUTABLE = 0x04000000; // PendingIntent.FLAG_IMMUTABLE
+    static final int TEST_ID = 10000;
+
+    static synchronized void replace(Context c, String json) {
+        SharedPreferences p = c.getSharedPreferences("reminders", Context.MODE_PRIVATE);
+        cancel(c, p.getInt("count", 0));
+        int count = 0;
+        try {
+            count = new JSONArray(json).length();
+        } catch (Exception e) {
+            json = "[]";
+        }
+        p.edit().putString("list", json).putInt("count", count).apply();
+        scheduleStored(c);
+    }
+
+    static synchronized void scheduleStored(Context c) {
+        SharedPreferences p = c.getSharedPreferences("reminders", Context.MODE_PRIVATE);
+        try {
+            JSONArray list = new JSONArray(p.getString("list", "[]"));
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.getJSONObject(i);
+                long at = o.getLong("at");
+                if (at > System.currentTimeMillis()) set(c, i, at, o.getString("title"));
+            }
+        } catch (Exception ignored) {
+            // A damaged list is replaced the next time the app opens.
+        }
+    }
+
+    static void set(Context c, int id, long at, String title) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        PendingIntent pi = pending(c, id, title);
+        try {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        } catch (SecurityException e) { // exact alarms not allowed: may ring late
+            am.set(AlarmManager.RTC_WAKEUP, at, pi);
+        }
+    }
+
+    private static PendingIntent pending(Context c, int id, String title) {
+        Intent i = new Intent(c, ReminderReceiver.class).putExtra("title", title).putExtra("id", id);
+        return PendingIntent.getBroadcast(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE);
+    }
+
+    private static void cancel(Context c, int count) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        for (int i = 0; i < count; i++) am.cancel(pending(c, i, ""));
+    }
+}
