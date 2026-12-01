@@ -135,7 +135,7 @@ const fmtDate=v=>{const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);retur
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MENUS=[['1 bowl oats / poha / brown rice + 1 boiled egg + fruits or sprouts + green tea / black coffee','1 bowl quinoa / brown rice / 2 rotis + chicken / fish + cooked vegetables + salad','1 bowl soup / dal + 1 roti / multigrain bread or grilled chicken + steamed/sautéed vegetables']];
 const VEG=[['1 bowl oats / poha / brown rice + paneer / tofu + fruits or sprouts + green tea / black coffee','1 bowl quinoa / brown rice / 2 rotis + paneer / dal + cooked vegetables + salad','1 bowl soup / dal + 1 roti / multigrain bread or paneer / tofu + steamed/sautéed vegetables']];
-const defaults=()=>({planVer:4,profile:{name:'Likhitha',age:24,height:165,weight:82,target:79,start:today(),duration:30,eat:'10:00',fast:'18:00',water:14},plans:{},logs:{},weights:[],mission:{noStop:true,shake:true,math:true,hold:true,nag:true}});
+const defaults=()=>({planVer:4,pin:'123456',profile:{name:'Likhitha',age:24,height:165,weight:82,target:79,start:today(),duration:30,eat:'10:00',fast:'18:00',water:14},plans:{},logs:{},weights:[],mission:{noStop:true,shake:true,math:true,hold:true,nag:true}});
 const mins=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
 const clock=n=>{n=((n%1440)+1440)%1440;return String(n/60|0).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
 const nice=t=>{const n=mins(t);return((n/60|0)%12||12)+':'+String(n%60).padStart(2,'0')+(n<720?' AM':' PM')};
@@ -146,7 +146,7 @@ function build(d,o){
 let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(!s||!s.profile)s=defaults();
 if(s.planVer!==4){s.plans={};s.planVer=4;if(s.profile.water===8||s.profile.water===10)s.profile.water=14;}
-s.plans||={};s.logs||={};s.weights||=[];s.mission||={noStop:true,shake:true,math:true,hold:true,nag:true};
+s.plans||={};s.logs||={};s.weights||=[];s.mission||={noStop:true,shake:true,math:true,hold:true,nag:true};s.pin||='123456';
 let tab='today',day,undoFn,timer,chartMode='weight',showMaker=false;
 function dayNow(){const n=Math.round((new Date(today())-new Date(s.profile.start))/864e5)+1;return Math.max(1,Math.min(s.profile.duration,n||1))}
 day=dayNow();
@@ -314,6 +314,7 @@ function settingsView(){
   ${app?`<div class="card"><h2>🔔 Reminders</h2><div class="muted" style="margin-bottom:10px">Set alerts and notifications to stay on track · <b>${s.remind!==false?'On':'Off'}</b> (${s.alarm!==false?'Continuous alarm 60s':'Single chime'})</div>
     <div class="row wrap">${btn('remind',s.remind!==false?'🔔 Turn Off':'🔔 Turn On','primary')}${btn('alarm',s.alarm!==false?'Use Single Chime':'Use Continuous Alarm')}${btn('test','⏱️ Test Reminder (10s)')}</div>
     ${btn('perm','<span>⚙️ Phone Notification Settings</span><span>›</span>','link-row')}
+    ${btn('chgPin','<span>🔐 Change Security Key</span><span>›</span>','link-row')}
     <div style="font-weight:700;font-size:13.5px;margin-top:12px">🛡️ Anti-Lazy Alarm Missions</div>
     <div class="muted">Require challenges before stopping the alarm</div>
     <div class="tog-list">${[
@@ -342,6 +343,16 @@ function editor(id){
   $('dlg').innerHTML=`<form data-f="task" data-id="${esc(id||'')}" class="grid"><h2 class="full">${id?'Edit':'Add'} activity · Day ${day}</h2>${field('Time','time','time',t.time,'required')}<label class="full">Activity<input name="name" required value="${esc(t.name)}"></label>${btn('close','Cancel')}<button class="primary">Save</button>${id?btn('del','Delete activity','danger full',`data-id="${esc(id)}"`):''}</form>`;
   $('dlg').showModal();
 }
+let pinCb=null;
+function askPin(title,cb){
+  pinCb=cb;
+  $('dlg').innerHTML=`<form data-f="pin" class="grid"><h2 class="full">🔐 ${esc(title)}</h2><label class="full">Enter Security Key<input name="pin" type="password" inputmode="numeric" required autofocus placeholder="••••••"></label>${btn('close','Cancel')}<button class="primary">Unlock</button></form>`;
+  $('dlg').showModal();
+}
+function askNewPin(){
+  $('dlg').innerHTML=`<form data-f="newpin" class="grid"><h2 class="full">🔐 New Security Key</h2><label class="full">New Security Key (4+ digits)<input name="pin" type="password" inputmode="numeric" minlength="4" required autofocus placeholder="Enter new key"></label>${btn('close','Cancel')}<button class="primary">Save Key</button></form>`;
+  $('dlg').showModal();
+}
 const actions={
   tab:b=>{tab=b.dataset.n;if(tab==='today')day=dayNow();scrollTo(0,0)},
   goSettings:()=>{tab='settings';scrollTo(0,0)},
@@ -353,9 +364,10 @@ const actions={
   delw:b=>{const[w]=s.weights.splice(+b.dataset.n,1);toast('Measurement deleted',()=>{s.weights.push(w);s.weights.sort((a,b)=>a.date.localeCompare(b.date))})},
   undo:()=>{undoFn?.();$('toast').hidden=true},
   copy:()=>{const old={...s.plans};let n=0;for(let i=day+1;i<=s.profile.duration;i++)if(!used(i)){s.plans[i]=plan().map(t=>({...t,id:uid()}));n++}toast(`Copied to ${n} days`,()=>s.plans=old)},
-  remind:()=>s.remind=s.remind===false,
-  alarm:()=>s.alarm=s.alarm===false,
-  mtog:b=>{const k=b.dataset.k;s.mission[k]=!s.mission[k]},
+  remind:()=>askPin('Reminder Lock',()=>{s.remind=s.remind===false}),
+  alarm:()=>askPin('Alarm Mode Lock',()=>{s.alarm=s.alarm===false}),
+  mtog:b=>{const k=b.dataset.k;askPin('Mission Lock',()=>{s.mission[k]=!s.mission[k]})},
+  chgPin:()=>askPin('Verify Current Key',()=>askNewPin()),
   makerTog:()=>showMaker=!showMaker,
   cmode:b=>chartMode=b.dataset.m,
   test:()=>{app.test();toast('Reminder coming in about 10 seconds')},
@@ -371,6 +383,8 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();const form=e.target,f=Object.fromEntries(new FormData(form));
+  if(form.dataset.f==='pin'){if(f.pin===(s.pin||'123456')){$('dlg').close();pinCb?.();pinCb=null;render()}else toast('Wrong security key');return}
+  if(form.dataset.f==='newpin'){s.pin=f.pin.trim();$('dlg').close();toast('Security key updated');render();return}
   if(form.dataset.f==='task'){const t=plan().find(x=>x.id===form.dataset.id);if(t)Object.assign(t,f);else plan().push({id:uid(),...f});$('dlg').close();toast('Saved')}
   if(form.dataset.f==='weight'){s.weights.push(f);s.weights.sort((a,b)=>a.date.localeCompare(b.date));toast('Measurement saved')}
   if(form.dataset.f==='profile'){for(const k of ['age','height','weight','target','duration','water'])f[k]=Number(f[k]);f.duration=Math.floor(f.duration);f.water=Math.floor(f.water);Object.assign(s.profile,f);day=dayNow();toast('Profile saved')}
