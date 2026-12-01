@@ -230,7 +230,7 @@ function todayView(){
     </div></div>
   </div>
   <div class="card">
-    <div class="row between" style="margin-bottom:8px"><h2 style="margin:0">📅 Today's Schedule (${a.length})</h2><div class="row"><span class="badge">${p}% Complete</span>${btn('add','+ Add','','style="min-height:32px;padding:4px 10px;font-size:12.5px"')}</div></div>
+    <div class="row between" style="margin-bottom:8px"><h2 style="margin:0">📅 Today's Schedule (${a.length})</h2><div class="row"><span class="badge">${p}% Complete</span>${btn('add','+ Add','primary','style="min-height:30px;padding:4px 12px;font-size:12.5px;border-radius:999px"')}</div></div>
     ${a.map(t=>{const[title,desc]=splitName(t.name);return `<div class="sched-item ${l.done[t.id]?'done':''} ${t===next?'next':''}">
       <span class="tpill">${nice(t.time)}</span>
       <span class="emo">${iconOf(t.name)}</span>
