@@ -138,7 +138,7 @@ const fmtDate=v=>{const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);retur
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MENUS=[['1 bowl oats / poha / brown rice + 1 boiled egg + fruits or sprouts + green tea / black coffee','1 bowl quinoa / brown rice / 2 rotis + chicken / fish + cooked vegetables + salad','1 bowl soup / dal + 1 roti / multigrain bread or grilled chicken + steamed/sautéed vegetables']];
 const VEG=[['1 bowl oats / poha / brown rice + paneer / tofu + fruits or sprouts + green tea / black coffee','1 bowl quinoa / brown rice / 2 rotis + paneer / dal + cooked vegetables + salad','1 bowl soup / dal + 1 roti / multigrain bread or paneer / tofu + steamed/sautéed vegetables']];
-const defaults=()=>({planVer:4,pin:'123456',profile:{name:'Likhitha',age:24,height:165,weight:82,target:79,waist:90,targetWaist:82,start:today(),duration:30,eat:'10:00',fast:'18:00',water:14},plans:{},logs:{},weights:[],mission:{noStop:true,shake:true,math:true,hold:true,nag:true}});
+const defaults=()=>({planVer:4,missionVer:2,pin:'123456',profile:{name:'Likhitha',age:24,height:165,weight:82,target:79,waist:90,targetWaist:82,start:today(),duration:30,eat:'10:00',fast:'18:00',water:14},plans:{},logs:{},weights:[],mission:{noStop:false,shake:false,math:true,hold:false,nag:false}});
 const mins=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
 const clock=n=>{n=((n%1440)+1440)%1440;return String(n/60|0).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
 const nice=t=>{const n=mins(t);return((n/60|0)%12||12)+':'+String(n%60).padStart(2,'0')+(n<720?' AM':' PM')};
@@ -149,7 +149,7 @@ function build(d,o){
 let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(!s||!s.profile)s=defaults();
 if(s.planVer!==4){s.plans={};s.planVer=4;if(s.profile.water===8||s.profile.water===10)s.profile.water=14;}
-s.plans||={};s.logs||={};s.weights||=[];s.mission||={noStop:true,shake:true,math:true,hold:true,nag:true};s.pin||='123456';
+s.plans||={};s.logs||={};s.weights||=[];if(s.missionVer!==2){s.mission={noStop:false,shake:false,math:true,hold:false,nag:false};s.missionVer=2;}s.mission||={noStop:false,shake:false,math:true,hold:false,nag:false};s.pin||='123456';
 let tab='today',day,undoFn,timer,chartMode='weight',showMaker=false;
 function dayNow(){const n=Math.round((new Date(today())-new Date(s.profile.start))/864e5)+1;return Math.max(1,Math.min(s.profile.duration,n||1))}
 day=dayNow();

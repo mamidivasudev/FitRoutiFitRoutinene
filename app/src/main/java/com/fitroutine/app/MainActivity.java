@@ -80,10 +80,10 @@ public class MainActivity extends Activity implements SensorEventListener {
         super.onResume();
         if (AlarmService.isRinging()) {
             SharedPreferences p = getSharedPreferences("reminders", MODE_PRIVATE);
-            boolean hasMission = p.getBoolean("noStop", true)
-                    || p.getBoolean("shake", true)
+            boolean hasMission = p.getBoolean("noStop", false)
+                    || p.getBoolean("shake", false)
                     || p.getBoolean("math", true)
-                    || p.getBoolean("hold", true);
+                    || p.getBoolean("hold", false);
             if (!hasMission) {
                 AlarmService.stop(this);
             } else {
