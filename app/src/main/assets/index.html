@@ -393,8 +393,8 @@ function settingsView(){
     ].map(([k,lbl])=>`<div class="tog-row"><span>${lbl}</span>${btn('mtog',s.mission[k]?'On':'Off','tog-pill'+(s.mission[k]?' on':''),`data-k="${k}"`)}</div>`).join('')}</div>
     <div class="info-note">ⓘ Open the app at least once every two weeks to keep reminders working.</div>
   </div>`:''}
-  <div class="card"><h2>💾 Backup</h2><div class="muted" style="margin-bottom:10px">Save your data safely or restore it later</div>
-    <div class="grid">${btn('backup','☁️ Export Backup')}${btn('import','📥 Import Backup')}</div>
+  <div class="card"><h2>💾 Backup &amp; Reset</h2><div class="muted" style="margin-bottom:10px">Save your data safely, restore, or reset daily plans</div>
+    <div class="grid">${btn('backup','☁️ Export Backup')}${btn('import','📥 Import Backup')}${btn('resetPlans','🔄 Reset Daily Plans','danger full')}</div>
     <div class="info-note">🛡️ Data stays on this device. Export a backup now and then. Fasting is optional; stop if you feel dizzy or unwell.</div>
   </div>`;
 }
@@ -441,6 +441,7 @@ const actions={
   alarm:()=>askPin('Alarm Mode Lock',()=>{s.alarm=s.alarm===false}),
   mtog:b=>{const k=b.dataset.k;askPin('Mission Lock',()=>{s.mission[k]=!s.mission[k]})},
   chgPin:()=>askPin('Verify Current Key',()=>askNewPin()),
+  resetPlans:()=>askPin('Reset Daily Plans',()=>askConfirm('Reset Daily Plans','Reset all daily plans back to the default schedule?',()=>{s.plans={};delete s.maker;toast('Daily plans reset')})),
   makerTog:()=>showMaker=!showMaker,
   cmode:b=>chartMode=b.dataset.m,
   newPlan:()=>askConfirm('Start a new plan','Day 1 will be today. Old records are kept.',()=>{reschedulePeriod(today(),s.profile.duration);day=1;toast('New plan started')}),
