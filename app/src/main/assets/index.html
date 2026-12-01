@@ -111,12 +111,14 @@ dialog{border:0;border-radius:18px;padding:18px;width:min(420px,92vw);color:inhe
 .m-bar{height:10px;background:#dce9e2;border-radius:999px;overflow:hidden;margin-top:6px}.m-bar i{display:block;height:100%;background:var(--g);width:0;transition:width .15s}
 .hold-btn{position:relative;overflow:hidden;width:100%;border-radius:999px;background:#0d6b47;color:#fff;border:0;font-weight:700;padding:12px;user-select:none}
 .hold-btn i{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.28);width:0;pointer-events:none}
-.tstep{display:grid;grid-template-columns:1fr 1fr;gap:10px;grid-column:1/-1}
-.tbox{background:#f5faf7;border:1px solid #d4e6dc;border-radius:12px;padding:8px;text-align:center}
-.tbox small{display:block;font-size:11px;color:var(--mu);margin-bottom:4px;font-weight:700}
-.tctrl{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.tctrl button{width:38px;height:36px;min-height:36px;padding:0;border-radius:10px;font-size:18px;font-weight:700;background:#fff}
-.tctrl b{font-size:18px;min-width:28px;text-align:center}
+.twheel-wrap{position:relative;grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;height:190px;background:#f5faf7;border:1px solid #d4e6dc;border-radius:16px;padding:0 14px;overflow:hidden;user-select:none}
+.twheel-band{position:absolute;left:12px;right:12px;top:76px;height:38px;background:#e3f4eb;border-top:1.5px solid #96cfb1;border-bottom:1.5px solid #96cfb1;border-radius:10px;pointer-events:none}
+.twheel{position:relative;z-index:1;height:190px;width:64px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 28%,#000 72%,transparent)}
+.twheel::-webkit-scrollbar{display:none}
+.twheel-pad{height:76px;flex:none}
+.twheel-item{height:38px;display:grid;place-items:center;scroll-snap-align:center;font-size:17px;font-weight:600;color:#7d9387;cursor:pointer;transition:transform .12s,color .12s}
+.twheel-item.on{font-size:24px;font-weight:800;color:#0d6b47}
+.twheel-sep{position:relative;z-index:1;font-size:22px;font-weight:800;color:#0d6b47;padding-bottom:2px}
 .fly{overflow:hidden;white-space:nowrap;background:linear-gradient(90deg,#0d6b47,#178058);color:#fff;border-radius:999px;padding:7px 0;margin-bottom:8px;font-size:14.5px;font-weight:700;box-shadow:0 2px 8px rgba(13,107,71,.18);user-select:none;-webkit-user-select:none}
 .fly-track{display:inline-flex;width:max-content;animation:flyRun 16s linear infinite}
 .fly.paused .fly-track,.fly:active .fly-track{animation-play-state:paused}
@@ -467,23 +469,43 @@ function editor(id){
   $('dlg').innerHTML=`<form data-f="task" data-id="${esc(id||'')}" class="grid">
     <div class="row between full"><h2 style="margin:0">${id?'Edit':'Add'} activity · Day ${day}</h2><div class="row" style="gap:4px">${id?btn('del','🗑️','icon-btn',`data-id="${esc(id)}" aria-label="Delete"`):''}${btn('close','✕','icon-btn','aria-label="Close"')}</div></div>
     <input type="hidden" name="time" id="edTime" value="${esc(t.time)}">
-    <div class="tstep" style="grid-template-columns:1fr 1fr auto">
-      <div class="tbox"><small>HOUR</small><div class="tctrl"><button type="button" onclick="stepTime(-60)">−</button><b id="edH">${String((hh%12)||12).padStart(2,'0')}</b><button type="button" onclick="stepTime(60)">+</button></div></div>
-      <div class="tbox"><small>MINUTE</small><div class="tctrl"><button type="button" onclick="stepTime(-1)">−</button><b id="edM">${String(mm).padStart(2,'0')}</b><button type="button" onclick="stepTime(1)">+</button></div></div>
-      <div class="tbox" style="display:flex;flex-direction:column;justify-content:space-between"><small>PERIOD</small><button type="button" id="edAm" onclick="stepTime(720)" style="min-height:36px;padding:0 12px;font-weight:800;color:#0d6b47;background:#fff">${hh<12?'AM':'PM'}</button></div>
+    <div class="twheel-wrap">
+      <div class="twheel-band"></div>
+      <div class="twheel" id="wH"><div class="twheel-pad"></div>${Array.from({length:36},(_,i)=>{const v=(i%12)+1;return `<div class="twheel-item" data-v="${v}">${String(v).padStart(2,'0')}</div>`}).join('')}<div class="twheel-pad"></div></div>
+      <div class="twheel-sep">:</div>
+      <div class="twheel" id="wM"><div class="twheel-pad"></div>${Array.from({length:180},(_,i)=>{const v=i%60;return `<div class="twheel-item" data-v="${v}">${String(v).padStart(2,'0')}</div>`}).join('')}<div class="twheel-pad"></div></div>
+      <div class="twheel" id="wA" style="width:58px"><div class="twheel-pad"></div><div class="twheel-item" data-v="AM">AM</div><div class="twheel-item" data-v="PM">PM</div><div class="twheel-pad"></div></div>
     </div>
     <label class="full">Activity<input name="name" required value="${esc(t.name)}"></label>
     <button class="primary full pill-btn">✓ Save</button>
     <div class="tog-row" style="margin-top:10px"><span>🎯 Target Weight Flying Banner</span>${btn('flyTog',s.fly!==false?'On':'Off','tog-pill'+(s.fly!==false?' on':''))}</div>
   </form>`;
   $('dlg').showModal();
+  initWheel(hh,mm);
 }
-window.stepTime=delta=>{
-  const inp=$('edTime');if(!inp)return;
-  const n=((mins(inp.value)+delta)%1440+1440)%1440,v=clock(n),h=n/60|0;
-  inp.value=v;
-  $('edH').textContent=String((h%12)||12).padStart(2,'0');$('edM').textContent=String(n%60).padStart(2,'0');$('edAm').textContent=h<12?'AM':'PM';
-};
+function initWheel(hh,mm){
+  const H=38,wh=$('wH'),wm=$('wM'),wa=$('wA');
+  const sync=()=>{
+    const get=(el,def)=>{const items=el.querySelectorAll('.twheel-item'),i=Math.max(0,Math.min(items.length-1,Math.round(el.scrollTop/H)));items.forEach((x,k)=>x.classList.toggle('on',k===i));return items[i]?.dataset.v??def};
+    const h12=+get(wh,(hh%12)||12),m=+get(wm,mm),ap=get(wa,hh<12?'AM':'PM'),h24=(h12%12)+(ap==='PM'?12:0);
+    const inp=$('edTime');if(inp)inp.value=clock(h24*60+m);
+  };
+  const bind=(el,initIdx,wrap)=>{
+    el.scrollTop=initIdx*H;
+    let tmr;
+    el.addEventListener('scroll',()=>{
+      sync();
+      if(!wrap)return;
+      clearTimeout(tmr);
+      tmr=setTimeout(()=>{const i=Math.round(el.scrollTop/H);if(i<wrap||i>=wrap*2){el.scrollTop=((i%wrap+wrap)%wrap+wrap)*H;sync()}},120);
+    },{passive:true});
+    el.addEventListener('click',e=>{const it=e.target.closest('.twheel-item');if(!it)return;const idx=[...el.querySelectorAll('.twheel-item')].indexOf(it);if(idx>=0)el.scrollTo({top:idx*H,behavior:'smooth'})});
+  };
+  bind(wh,12+(((hh%12)||12)-1),12);
+  bind(wm,60+mm,60);
+  bind(wa,hh<12?0:1,0);
+  sync();
+}
 let pinCb=null,confirmCb=null;
 function askConfirm(title,msg,cb){
   confirmCb=cb;
