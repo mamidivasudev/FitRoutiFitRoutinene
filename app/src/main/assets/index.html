@@ -242,14 +242,15 @@ function todayView(){
 }
 function planView(){
   const o=opts(),a=sorted();
-  return `${showMaker?`<form class="card" data-f="maker"><div class="maker-head row between"><div><h2 style="margin:0">🪄 Easy Plan Maker</h2><div class="muted">Create and manage your daily routine</div></div>${btn('makerTog','✕','icon-btn','aria-label="Close"')}</div><div class="grid">
+  return `${showMaker?`<form class="card" data-f="maker"><div class="maker-head row between"><div><h2 style="margin:0">🪄 Make My New Plan</h2><div class="muted">Create and manage your daily routine</div></div>${btn('makerTog','Close','','style="min-height:28px;padding:3px 10px;font-size:12px;border-radius:999px"')}</div><div class="grid">
   ${field('☀️ Wake up','wake','time',o.wake,'required')}${field('🛏️ Sleep','sleep','time',o.sleep,'required')}
   ${field('🍴 First meal','eat','time',o.eat,'required')}${field('🍲 Finish eating','fast','time',o.fast,'required')}
   <label>🥗 Food<select name="food"><option value="mixed">Egg and non-veg</option><option value="veg" ${o.food==='veg'?'selected':''}>Vegetarian</option></select></label>
   <label>🚶 Each walk<select name="walk">${[0,10,15,20,30,45].map(v=>`<option value="${v}" ${+o.walk===v?'selected':''}>${v?v+' min':'Build up 15–30'}</option>`).join('')}</select></label>
-  <label class="full">📅 Apply to<select name="scope"><option value="one">Only day ${day}</option><option value="future">Day ${day} and all later days</option></select></label>
-  <button class="primary full pill-btn">✓ Make My Plan</button></div><p class="muted" style="text-align:center;margin:8px 0 0">ⓘ Days with ticked activities are not changed.</p></form>`
-  :`<div style="margin:6px 0 10px">${btn('makerTog','🪄 Make My Plan','primary pill-btn')}</div>`}
+  <label>📅 For day<select name="startDay">${Array.from({length:s.profile.duration},(_,i)=>`<option value="${i+1}" ${i+1===day?'selected':''}>Day ${i+1} · ${dateOf(i+1)}</option>`).join('')}</select></label>
+  <label>🔁 Apply to<select name="scope"><option value="one">Only selected day</option><option value="future">Selected &amp; later days</option></select></label>
+  <button class="primary full pill-btn">✓ Make My New Plan</button></div><p class="muted" style="text-align:center;margin:8px 0 0">ⓘ Days with ticked activities are not changed.</p></form>`
+  :`<div style="margin:6px 0 10px">${btn('makerTog','🪄 Make My New Plan','primary pill-btn')}</div>`}
   ${dayBar()}
   <div class="card"><div class="row between" style="margin-bottom:8px"><h2 style="margin:0">📋 Day ${day} Activities</h2><span class="badge">${a.length} Activities</span></div>
   ${a.map(t=>{const[title,desc]=splitName(t.name);return `<div class="sched-item"><span class="tpill">${nice(t.time)}</span><span class="emo">${iconOf(t.name)}</span><div class="sbody" data-a="edit" data-id="${esc(t.id)}"><div class="sname">${esc(title)}</div>${desc?`<div class="sdesc">${esc(desc)}</div>`:''}</div>${btn('edit','✏️','icon-btn',`data-id="${esc(t.id)}" aria-label="Edit"`)}</div>`}).join('')||'<p class="muted">No activities yet.</p>'}
@@ -374,11 +375,11 @@ document.addEventListener('submit',e=>{
   if(form.dataset.f==='weight'){s.weights.push(f);s.weights.sort((a,b)=>a.date.localeCompare(b.date));toast('Measurement saved')}
   if(form.dataset.f==='profile'){for(const k of ['age','height','weight','target','duration','water'])f[k]=Number(f[k]);f.duration=Math.floor(f.duration);f.water=Math.floor(f.water);Object.assign(s.profile,f);day=dayNow();toast('Profile saved')}
   if(form.dataset.f==='maker'){
-    const{scope,...o}=f,w=mins(o.wake),a=mins(o.eat),b=mins(o.fast);
+    const{scope,startDay,...o}=f,w=mins(o.wake),a=mins(o.eat),b=mins(o.fast),sd=+startDay||day;
     if(!(w<a&&a+120<=b&&b<mins(o.sleep)))return toast('Check times: wake, first meal, finish eating (2+ hours later), then sleep');
     o.walk=+o.walk;const old=JSON.stringify(s);s.maker=o;s.profile.eat=o.eat;s.profile.fast=o.fast;let n=0;
-    for(let i=day;i<=(scope==='future'?s.profile.duration:day);i++)if(!used(i)){s.plans[i]=build(i,o);n++}
-    showMaker=false;
+    for(let i=sd;i<=(scope==='future'?s.profile.duration:sd);i++)if(!used(i)){s.plans[i]=build(i,o);n++}
+    day=sd;showMaker=false;
     toast(n?`Plan made for ${n} day${n>1?'s':''}`:'No change: this day already has ticks',n?()=>s=JSON.parse(old):null);
   }
   render();
