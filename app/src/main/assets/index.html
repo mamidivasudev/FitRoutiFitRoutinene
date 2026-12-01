@@ -123,8 +123,8 @@ dialog{border:0;border-radius:18px;padding:18px;width:min(420px,92vw);color:inhe
 @keyframes flyRun{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
 @keyframes blinkNum{0%,100%{opacity:1}50%{opacity:.32}}
 .blink{animation:blinkNum 1.3s ease-in-out infinite}
-.moods{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
-.mood-btn{min-height:36px;padding:6px 4px;border-radius:10px;border:1px solid #d5e2db;background:#f7faf8;font-size:12.5px;font-weight:600}
+.moods{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.mood-btn{flex:1 1 28%;min-height:32px;padding:4px 6px;border-radius:10px;border:1px solid #d5e2db;background:#f7faf8;font-size:11.5px;font-weight:600;white-space:nowrap}
 .mood-btn.on{background:#e3f5eb;border-color:#0d6b47;color:#0d6b47}
 .badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .mbadge{padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid #d5e2db;background:#f4f7f5;color:#8aa096}
@@ -316,7 +316,7 @@ function todayView(){
       <div class="trow"><span>🏋️ Exercise</span><b>${w} min + 10m yoga</b></div>
       <div class="trow"><span>🍽️ Meals</span><b>${times(/^meal/i)}</b></div>
       <div class="trow"><span>😴 Sleep</span><b>${times(/^sleep/i)}</b></div>
-    </div><div style="font-size:12px;font-weight:700;margin-top:8px">⚡ Today's Energy</div><div class="moods">${[['💪','Strong'],['😊','Good'],['😴','Tired']].map(([ic,m])=>btn('mood',`${ic} ${m}`,'mood-btn'+(l.mood===m?' on':''),`data-m="${m}"`)).join('')}</div></div>
+    </div><div style="font-size:12px;font-weight:700;margin-top:6px">⚡ Today's Energy</div><div class="moods">${[['💪','Strong'],['😊','Good'],['😴','Tired'],['😞','Bad'],['🍔','No Diet']].map(([ic,m])=>btn('mood',`${ic} ${m}`,'mood-btn'+(l.mood===m?' on':''),`data-m="${m}"`)).join('')}</div></div>
   </div>
   <div class="card">
     <div class="row between" style="margin-bottom:8px"><h2 style="margin:0">📅 Today's Schedule (${a.length})</h2><div class="row"><span class="badge">${p}% Complete</span>${btn('add','+ Add','primary','style="min-height:30px;padding:4px 12px;font-size:12.5px;border-radius:999px"')}</div></div>
@@ -372,7 +372,7 @@ function progressView(){
   const chg=s.weights.length?(diff>0?'+':'')+diff.toFixed(1).replace(/\.0$/,'')+' kg':'0 kg';
   const ovPct=Math.round(doneDays/Math.max(1,s.profile.duration)*100);
   const bmi=+(curW/((s.profile.height/100)**2)).toFixed(1),bmiCat=bmi<18.5?'Underweight':bmi<25?'Normal':bmi<30?'Overweight':'Obese';
-  const moodIc=m=>m==='Strong'?'💪':m==='Good'?'😊':m==='Tired'?'😴':'';
+  const moodIc=m=>m==='Strong'?'💪':m==='Good'?'😊':m==='Tired'?'😴':m==='Bad'?'😞':m==='No Diet'?'🍔':'';
   const goalSpan=Math.max(0.1,s.profile.weight-s.profile.target);
   const badges=[
     ['🔥 3-Day Streak',st>=3],['🏆 7-Day Streak',st>=7],['⚖️ First 1 kg Lost',lost>=1],
