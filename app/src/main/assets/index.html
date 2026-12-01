@@ -467,7 +467,7 @@ function render(){
 function editor(id){
   const t=plan().find(x=>x.id===id)||{time:'08:00',name:''},[hh,mm]=t.time.split(':').map(Number);
   $('dlg').innerHTML=`<form data-f="task" data-id="${esc(id||'')}" class="grid">
-    <div class="row between full"><h2 style="margin:0">${id?'Edit':'Add'} activity · Day ${day}</h2><div class="row" style="gap:4px">${id?btn('del','🗑️','icon-btn',`data-id="${esc(id)}" aria-label="Delete"`):''}${btn('close','✕','icon-btn','aria-label="Close"')}</div></div>
+    <div class="row between full"><h2 style="margin:0">${id?'Edit':'Add'} activity · Day ${day}</h2><div class="row" style="gap:4px">${id?btn('del','🗑️','icon-btn',`data-id="${esc(id)}" aria-label="Delete" style="background:#fee2e2;color:#dc2626;border-radius:10px"`):''}${btn('close','✕','icon-btn','aria-label="Close"')}</div></div>
     <input type="hidden" name="time" id="edTime" value="${esc(t.time)}">
     <div class="twheel-wrap">
       <div class="twheel-band"></div>
