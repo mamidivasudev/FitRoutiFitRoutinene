@@ -172,7 +172,7 @@ const VEG=[
  meals('2 dosas + sambar'+B,'Brown rice + dal + vegetable curry + curd','1 roti + soya curry + vegetables'),
  meals('Moong dal chilla + curd'+B,'Vegetable pulao + raita + salad','2 pesarattu + curd'),
  meals('Ragi dosa + sambar'+B,'Homemade vegetable biryani (small plate) + raita','Dal soup + 1 roti + vegetables')];
-const defaults=()=>({planVer:4,missionVer:3,pin:'123456',profile:{name:'Likhitha',gender:'Female',age:24,height:165,weight:82,target:79,waist:90,targetWaist:82,start:today(),duration:30,eat:'10:00',fast:'18:00',water:10},plans:{},logs:{},archive:{},weights:[],mission:{noStop:true,shake:false,math:true,hold:false,nag:false,allLoud:true}});
+const defaults=()=>({planVer:4,missionVer:3,pin:'123456',profile:{name:'Likhitha',gender:'Female',age:24,height:165,weight:82,target:79,waist:90,targetWaist:82,start:today(),duration:30,eat:'10:00',fast:'18:00',water:10},plans:{},logs:{},archive:{},weights:[],mission:{noStop:true,shake:false,math:true,hold:false,nag:false,allLoud:true,pastLock:false}});
 const mins=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
 const clock=n=>{n=((n%1440)+1440)%1440;return String(n/60|0).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
 const nice=t=>{const n=mins(t);return((n/60|0)%12||12)+':'+String(n%60).padStart(2,'0')+(n<720?' AM':' PM')};
@@ -283,6 +283,11 @@ function windowTimer(){
   const h=Math.floor(left/3600),m=Math.floor((left%3600)/60),sec=left%60;
   return{eating,txt:`⏳ ${h}h ${String(m).padStart(2,'0')}m ${String(sec).padStart(2,'0')}s`};
 }
+function isPastLocked(t,d=day){
+  if(!s.mission?.pastLock)return false;
+  const now=new Date(),cur=now.getHours()*60+now.getMinutes();
+  return d<dayNow()||(d===dayNow()&&mins(t.time)+15<cur);
+}
 function todayView(){
   const a=sorted(),l=log(),n=a.filter(t=>l.done[t.id]).length,p=pct(day),now=new Date(),cur=now.getHours()*60+now.getMinutes();
   const next=day===dayNow()?(a.find(t=>!l.done[t.id]&&mins(t.time)>=cur-30)||a.find(t=>!l.done[t.id])):null,g=s.profile.water;
@@ -321,12 +326,12 @@ function todayView(){
   </div>
   <div class="card">
     <div class="row between" style="margin-bottom:8px"><h2 style="margin:0">📅 Today's Schedule (${a.length})</h2><div class="row"><span class="badge">${p}% Complete</span>${btn('add','+ Add','primary','style="min-height:30px;padding:4px 12px;font-size:12.5px;border-radius:999px"')}</div></div>
-    ${a.map(t=>{const[title,desc]=splitName(t.name);return `<div id="act-${esc(t.id)}" class="sched-item ${l.done[t.id]?'done':''} ${t===next?'next':''}">
+    ${a.map(t=>{const[title,desc]=splitName(t.name),lk=!l.done[t.id]&&isPastLocked(t);return `<div id="act-${esc(t.id)}" class="sched-item ${l.done[t.id]?'done':''} ${t===next?'next':''}">
       <span class="tpill">${nice(t.time)}</span>
       <span class="emo">${iconOf(t.name)}</span>
       <div class="sbody" data-a="tick" data-id="${esc(t.id)}"><div class="sname">${esc(title)}</div>${desc?`<div class="sdesc">${esc(desc)}</div>`:''}</div>
       ${btn('edit','✏️','icon-btn',`data-id="${esc(t.id)}" aria-label="Edit"`)}
-      ${btn('tick','✓','chk',`data-id="${esc(t.id)}" aria-pressed="${!!l.done[t.id]}" aria-label="Mark done"`)}
+      ${lk?btn('tick','🔒','icon-btn',`data-id="${esc(t.id)}" aria-label="Locked"`):btn('tick','✓','chk',`data-id="${esc(t.id)}" aria-pressed="${!!l.done[t.id]}" aria-label="Mark done"`)}
     </div>`}).join('')}
   </div>`;
 }
@@ -433,6 +438,7 @@ function settingsView(){
     <div class="row between" style="margin-top:12px"><div><div style="font-weight:700;font-size:13.5px">🛡️ Anti-Lazy Alarm Missions</div><div class="muted">Require challenges before stopping the alarm</div></div>${(()=>{const on=['noStop','shake','math','hold','nag'].some(k=>s.mission[k]);return btn('mtogAll',on?'All On':'All Off','tog-pill'+(on?' on':''))})()}</div>
     <div class="tog-list">${[
       ['allLoud','🔊 Loud Alarm for All Tasks'],
+      ['pastLock','⏳ Lock Past Activities (15m grace)'],
       ['noStop','🚫 Hide Notification Stop Button'],
       ['shake','📱 Shake / Move Mission (15x)'],
       ['math','🧮 Math Challenge'],
@@ -493,7 +499,7 @@ const actions={
   tab:b=>{tab=b.dataset.n;if(tab==='today')day=dayNow();scrollTo(0,0)},
   goSettings:()=>{tab='settings';scrollTo(0,0)},
   prev:()=>day=Math.max(1,day-1),next:()=>day=Math.min(s.profile.duration,day+1),
-  tick:b=>{const id=b.dataset.id,d=log().done,m=s.mission||{};if(!d[id]&&(m.shake||m.math||m.hold)){const t=plan().find(x=>x.id===id);openMission(t?.name||'Complete Activity',id);return}d[id]=!d[id]},
+  tick:b=>{const id=b.dataset.id,d=log().done,m=s.mission||{},t=plan().find(x=>x.id===id);if(!d[id]&&t&&isPastLocked(t))return toast('🔒 Past activity locked (time passed)');if(!d[id]&&(m.shake||m.math||m.hold)){openMission(t?.name||'Complete Activity',id);return}d[id]=!d[id]},
   water:b=>{const n=+b.dataset.n,cur=log().water,m=s.mission||{};if(n>cur&&(m.shake||m.math||m.hold)){openMission(`💧 Water Intake (${n} / ${s.profile.water} glasses)`,'',n);return}log().water=cur===n?n-1:n},
   edit:b=>editor(b.dataset.id),add:()=>editor(),close:()=>$('dlg').close(),
   confirmYes:()=>{$('dlg').close();confirmCb?.();confirmCb=null},
