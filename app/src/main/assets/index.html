@@ -118,9 +118,9 @@ dialog{border:0;border-radius:18px;padding:18px;width:min(420px,92vw);color:inhe
 .tctrl button{width:38px;height:36px;min-height:36px;padding:0;border-radius:10px;font-size:18px;font-weight:700;background:#fff}
 .tctrl b{font-size:18px;min-width:28px;text-align:center}
 .fly{overflow:hidden;white-space:nowrap;background:linear-gradient(90deg,#0d6b47,#178058);color:#fff;border-radius:999px;padding:5px 0;margin-bottom:8px;font-size:12px;font-weight:700;box-shadow:0 2px 8px rgba(13,107,71,.18);user-select:none;-webkit-user-select:none}
-.fly span{display:inline-block;padding-left:100%;animation:flyRun 14s linear infinite}
-.fly.paused span,.fly:active span{animation-play-state:paused}
-@keyframes flyRun{0%{transform:translateX(0)}100%{transform:translateX(-100%)}}
+.fly-track{display:inline-flex;width:max-content;animation:flyRun 16s linear infinite}
+.fly.paused .fly-track,.fly:active .fly-track{animation-play-state:paused}
+@keyframes flyRun{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
 svg{width:100%;height:auto}
 </style>
 </head>
@@ -276,7 +276,8 @@ function todayView(){
   const o=opts(),w=o.walk||Math.min(30,15+5*Math.floor((day-1)/7)),liters=(g*0.25).toFixed(1).replace(/\.0$/,'');
   const times=re=>a.filter(t=>re.test(t.name)).map(t=>nice(t.time).replace(':00','')).join(', ')||'–';
   const curW=+(s.weights.at(-1)?.kg??s.profile.weight),left=+(curW-+s.profile.target).toFixed(1);
-  return `<div class="fly" onpointerdown="this.classList.add('paused')" onpointerup="this.classList.remove('paused')" onpointercancel="this.classList.remove('paused')" onpointerleave="this.classList.remove('paused')"><span>🎯 Target Weight: ${esc(s.profile.target)} kg &nbsp;•&nbsp; Current: ${esc(curW)} kg &nbsp;•&nbsp; ${left>0?`${left} kg to go! Keep going 💪`:'Target reached! 🎉'} &nbsp;•&nbsp; No sugar, stay consistent!</span></div>
+  const fTxt=`🎯 Target Weight: ${esc(s.profile.target)} kg • Current: ${esc(curW)} kg • ${left>0?`${left} kg to go! Keep going 💪`:'Target reached! 🎉'} • No sugar, stay consistent!&emsp;&emsp;&emsp;`;
+  return `<div class="fly" onpointerdown="this.classList.add('paused')" onpointerup="this.classList.remove('paused')" onpointercancel="this.classList.remove('paused')" onpointerleave="this.classList.remove('paused')"><div class="fly-track"><span>${fTxt}</span><span>${fTxt}</span></div></div>
   ${finished()?`<div class="card" style="background:#fff8e6;border-color:#efd588"><h2>🏁 Your ${s.profile.duration}-day plan is finished</h2><p class="muted">Reminders have stopped. Your old records are kept.</p>${btn('newPlan','Start a new plan today','primary pill-btn')}</div>`:''}<div class="pills3">
     <div class="pill-box eat"><small>🍽️ Eating</small><b>${nice(s.profile.eat)}–${nice(s.profile.fast)}</b></div>
     <div class="pill-box fast"><small>⏱️ Fasting</small><b>${nice(s.profile.fast)}–${nice(s.profile.eat)}</b></div>
@@ -412,7 +413,7 @@ function settingsView(){
   </div>`;
 }
 function render(){
-  $('hello').textContent='Hi '+s.profile.name+' 👋';
+  $('hello').textContent='Hi '+s.profile.name+' 💪';
   $('sub').textContent=`${s.profile.start>today()?'Starts '+fmtDate(s.profile.start):finished()?'Plan finished':`Day ${dayNow()} of ${s.profile.duration}`} · ${tab==='plan'?'Create and manage your daily routine':'Your Health Journey'}`;
   $('view').innerHTML={today:todayView,plan:planView,progress:progressView,settings:settingsView}[tab]();
   document.querySelector('.tabs').innerHTML=[['today','🏠','Today'],['progress','📊','Progress'],['plan','📅','Daily plans'],['settings','⚙️','Settings']].map(([k,i,n])=>btn('tab',`<span class="ti">${i}</span><span>${n}</span>`,'',`data-n="${k}" aria-current="${tab===k}"`)).join('');
@@ -499,7 +500,7 @@ document.addEventListener('submit',e=>{
   render();
 });
 render();
-(()=>{const d=dayNow(),a=plan(d),l=log(d),done=a.filter(t=>l.done[t.id]).length,p=pct(d),cw=s.weights.at(-1)?.kg??s.profile.weight,st=streak(),pd=s.profile.start>today()?0:d,dp=Math.round(pd/Math.max(1,s.profile.duration)*100),sc=$('spCard');if(sc)sc.innerHTML=`<div class="row between" style="margin-bottom:10px"><div class="row" style="gap:10px"><div class="sp-av">🏃</div><div><div style="font-size:16px;font-weight:700">Hi ${esc(s.profile.name)} 👋</div><div style="font-size:12px;opacity:.85">Every small step counts!</div></div></div><div style="font-size:12px;opacity:.92">📅 ${s.profile.start>today()?'Starts '+fmtDate(s.profile.start):`Day ${d} of ${s.profile.duration}`}</div></div><div class="row between" style="font-size:13.5px"><span>Today's Progress</span><b style="font-size:17px;color:#7ef58a">${p}%</b></div><div class="sp-bar"><i style="width:${p}%"></i></div><div class="row between" style="font-size:12.5px"><span>Target Days (${pd} / ${s.profile.duration})</span><b style="font-size:14px;color:#fde047">${dp}%</b></div><div class="sp-bar"><i style="width:${dp}%;background:linear-gradient(90deg,#facc15,#fde047)"></i></div><div class="sp-stats"><div><div>✅</div><b>${done}/${a.length}</b><small>Today Tasks</small></div><div><div>🔥</div><b>${st} ${st===1?'Day':'Days'}</b><small>Streak</small></div><div><div>💧</div><b>${l.water}/${s.profile.water}</b><small>Water</small></div><div><div>⚖️</div><b>${esc(cw)} kg</b><small style="opacity:.95"><span style="color:#fff">Target weight:</span> <b style="display:inline;font-size:13.5px;color:#7ef58a;font-weight:800">${esc(s.profile.target)} kg</b></small></div></div><div class="sp-quote">🌿 Progress, not perfection. Keep going!</div>`})();
+(()=>{const d=dayNow(),a=plan(d),l=log(d),done=a.filter(t=>l.done[t.id]).length,p=pct(d),cw=s.weights.at(-1)?.kg??s.profile.weight,st=streak(),pd=s.profile.start>today()?0:d,dp=Math.round(pd/Math.max(1,s.profile.duration)*100),sc=$('spCard');if(sc)sc.innerHTML=`<div class="row between" style="margin-bottom:10px"><div class="row" style="gap:10px"><div class="sp-av">🏃</div><div><div style="font-size:16px;font-weight:700">Hi ${esc(s.profile.name)} 💪</div><div style="font-size:12px;opacity:.85">Every small step counts!</div></div></div><div style="font-size:12px;opacity:.92">📅 ${s.profile.start>today()?'Starts '+fmtDate(s.profile.start):`Day ${d} of ${s.profile.duration}`}</div></div><div class="row between" style="font-size:13.5px"><span>Today's Progress</span><b style="font-size:17px;color:#7ef58a">${p}%</b></div><div class="sp-bar"><i style="width:${p}%"></i></div><div class="row between" style="font-size:12.5px"><span>Target Days (${pd} / ${s.profile.duration})</span><b style="font-size:14px;color:#fde047">${dp}%</b></div><div class="sp-bar"><i style="width:${dp}%;background:linear-gradient(90deg,#facc15,#fde047)"></i></div><div class="sp-stats"><div><div>✅</div><b>${done}/${a.length}</b><small>Today Tasks</small></div><div><div>🔥</div><b>${st} ${st===1?'Day':'Days'}</b><small>Streak</small></div><div><div>💧</div><b>${l.water}/${s.profile.water}</b><small>Water</small></div><div><div>⚖️</div><b>${esc(cw)} kg</b><small style="opacity:.95"><span style="color:#fff">Target weight:</span> <b style="display:inline;font-size:13.5px;color:#7ef58a;font-weight:800">${esc(s.profile.target)} kg</b></small></div></div><div class="sp-quote">🌿 Progress, not perfection. Keep going!</div>`})();
 let spRem=6000,spAt=Date.now(),spTmr=null,spDown=0;
 function hideSplash(){clearTimeout(spTmr);const sp=$('splash');if(!sp||sp.classList.contains('hide'))return;sp.classList.add('hide');setTimeout(()=>sp.remove(),700)}
 function spStart(){clearTimeout(spTmr);spAt=Date.now();spTmr=setTimeout(hideSplash,spRem)}
