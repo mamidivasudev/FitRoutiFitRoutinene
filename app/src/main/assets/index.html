@@ -123,6 +123,12 @@ dialog{border:0;border-radius:18px;padding:18px;width:min(420px,92vw);color:inhe
 @keyframes flyRun{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
 @keyframes blinkNum{0%,100%{opacity:1}50%{opacity:.32}}
 .blink{animation:blinkNum 1.3s ease-in-out infinite}
+.moods{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.mood-btn{min-height:36px;padding:6px 4px;border-radius:10px;border:1px solid #d5e2db;background:#f7faf8;font-size:12.5px;font-weight:600}
+.mood-btn.on{background:#e3f5eb;border-color:#0d6b47;color:#0d6b47}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mbadge{padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid #d5e2db;background:#f4f7f5;color:#8aa096}
+.mbadge.on{background:#e4f5eb;border-color:#8ed0aa;color:#0d6b47}
 svg{width:100%;height:auto}
 </style>
 </head>
@@ -192,10 +198,10 @@ function normalize(x){
   const tasks=list=>(Array.isArray(list)?list:[]).filter(t=>t&&/^\d\d:\d\d$/.test(t.time)&&t.name).map(t=>({id:String(t.id||uid()),time:t.time,name:String(t.name)}));
   const plans={},logs={};
   for(const [k,v] of Object.entries(obj(x.plans)))plans[k]=tasks(v);
-  for(const [k,v] of Object.entries(obj(x.logs)))logs[k]={done:obj(v?.done),water:Number(v?.water)||0};
+  for(const [k,v] of Object.entries(obj(x.logs)))logs[k]={done:obj(v?.done),water:Number(v?.water)||0,mood:v?.mood?String(v.mood):''};
   const mission=Object.assign({},base.mission,obj(x.mission));
   if(x.missionVer!==3)mission.noStop=true;
-  return Object.assign(x,{profile:p,plans,logs,archive:obj(x.archive),weights:(Array.isArray(x.weights)?x.weights:[]).filter(w=>w&&w.date&&w.kg),mission,missionVer:3,planVer:4,pin:String(x.pin||base.pin)});
+  return Object.assign(x,{profile:p,plans,logs,archive:obj(x.archive),weights:(Array.isArray(x.weights)?x.weights:[]).filter(w=>w&&w.date&&w.kg),mission,missionVer:3,planVer:4,pin:String(x.pin||base.pin),lastBackup:/^\d{4}-\d\d-\d\d$/.test(x.lastBackup)?x.lastBackup:p.start});
 }
 let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
 s=s&&s.profile?normalize(s):defaults();
@@ -271,17 +277,24 @@ function splitName(name){
   return idx>0?[name.slice(0,idx),name.slice(idx+2)]:[name,''];
 }
 function dayBar(){return `<div class="daybar">${btn('prev','‹','','aria-label="Previous day"')}<div class="day-sel"><span>📅 Day ${day} · ${dateOf(day)}${dateKey(day)===today()?' (today)':''}</span><span>⌄</span><select data-c="day" aria-label="Day">${Array.from({length:s.profile.duration},(_,i)=>`<option value="${i+1}" ${i+1===day?'selected':''}>Day ${i+1} · ${dateOf(i+1)}${dateKey(i+1)===today()?' (today)':''}</option>`).join('')}</select></div>${btn('next','›','','aria-label="Next day"')}</div>`}
+function windowTimer(){
+  const now=new Date(),cur=now.getHours()*60+now.getMinutes(),em=mins(s.profile.eat),fm=mins(s.profile.fast);
+  const eating=cur>=em&&cur<fm,left=eating?fm-cur:(cur<em?em-cur:1440-cur+em);
+  return{eating,txt:`⏳ ${Math.floor(left/60)}h ${left%60}m left`};
+}
 function todayView(){
   const a=sorted(),l=log(),n=a.filter(t=>l.done[t.id]).length,p=pct(day),now=new Date(),cur=now.getHours()*60+now.getMinutes();
   const next=day===dayNow()?(a.find(t=>!l.done[t.id]&&mins(t.time)>=cur-30)||a.find(t=>!l.done[t.id])):null,g=s.profile.water;
   const o=opts(),w=o.walk||Math.min(30,15+5*Math.floor((day-1)/7)),liters=(g*0.25).toFixed(1).replace(/\.0$/,'');
   const times=re=>a.filter(t=>re.test(t.name)).map(t=>nice(t.time).replace(':00','')).join(', ')||'–';
-  const curW=+(s.weights.at(-1)?.kg??s.profile.weight),left=+(curW-+s.profile.target).toFixed(1);
+  const curW=+(s.weights.at(-1)?.kg??s.profile.weight),left=+(curW-+s.profile.target).toFixed(1),wt=windowTimer();
+  const bkDays=Math.round((new Date(today())-new Date(s.lastBackup||s.profile.start))/864e5);
   const fTxt=`🎯 Target Weight: <b class="blink" style="color:#7ef58a">${esc(s.profile.target)} kg</b> • Current Weight: <b class="blink" style="color:#fde047">${esc(curW)} kg</b> • ${left>0?`${left} kg to go! Keep going 💪`:'Target reached! 🎉'} • No sugar, stay consistent!&emsp;&emsp;&emsp;`;
   return `${s.fly!==false?`<div class="fly" onpointerdown="this.classList.add('paused')" onpointerup="this.classList.remove('paused')" onpointercancel="this.classList.remove('paused')" onpointerleave="this.classList.remove('paused')"><div class="fly-track"><span>${fTxt}</span><span>${fTxt}</span></div></div>`:''}
+  ${bkDays>=7?`<div class="card" style="background:#eef5fb;border-color:#b8d4ee;padding:10px 12px;margin:8px 0"><div class="row between"><div><b>💾 Weekly Backup Reminder</b><div class="muted">It's been ${bkDays} days since your last backup.</div></div><div class="row" style="gap:6px">${btn('backup','Export','primary','style="min-height:32px;padding:4px 10px;font-size:12px"')}${btn('bkLater','Later','','style="min-height:32px;padding:4px 10px;font-size:12px"')}</div></div></div>`:''}
   ${finished()?`<div class="card" style="background:#fff8e6;border-color:#efd588"><h2>🏁 Your ${s.profile.duration}-day plan is finished</h2><p class="muted">Reminders have stopped. Your old records are kept.</p>${btn('newPlan','Start a new plan today','primary pill-btn')}</div>`:''}<div class="pills3">
-    <div class="pill-box eat"><small>🍽️ Eating</small><b>${nice(s.profile.eat)}–${nice(s.profile.fast)}</b></div>
-    <div class="pill-box fast"><small>⏱️ Fasting</small><b>${nice(s.profile.fast)}–${nice(s.profile.eat)}</b></div>
+    <div class="pill-box eat"><small>🍽️ Eating</small><b>${nice(s.profile.eat)}–${nice(s.profile.fast)}</b>${wt.eating?`<small style="color:#0d6b47;margin-top:2px">${wt.txt}</small>`:''}</div>
+    <div class="pill-box fast"><small>⏱️ Fasting</small><b>${nice(s.profile.fast)}–${nice(s.profile.eat)}</b>${!wt.eating?`<small style="color:#a32626;margin-top:2px">${wt.txt}</small>`:''}</div>
     <div class="pill-box day"><small>📅 Day ${day}/${s.profile.duration}</small><b>${dateOf(day)}</b></div>
   </div>
   <div class="card overview">
@@ -303,7 +316,7 @@ function todayView(){
       <div class="trow"><span>🏋️ Exercise</span><b>${w} min + 10m yoga</b></div>
       <div class="trow"><span>🍽️ Meals</span><b>${times(/^meal/i)}</b></div>
       <div class="trow"><span>😴 Sleep</span><b>${times(/^sleep/i)}</b></div>
-    </div></div>
+    </div><div style="font-size:12px;font-weight:700;margin-top:8px">⚡ Today's Energy</div><div class="moods">${[['💪','Strong'],['😊','Good'],['😴','Tired']].map(([ic,m])=>btn('mood',`${ic} ${m}`,'mood-btn'+(l.mood===m?' on':''),`data-m="${m}"`)).join('')}</div></div>
   </div>
   <div class="card">
     <div class="row between" style="margin-bottom:8px"><h2 style="margin:0">📅 Today's Schedule (${a.length})</h2><div class="row"><span class="badge">${p}% Complete</span>${btn('add','+ Add','primary','style="min-height:30px;padding:4px 12px;font-size:12.5px;border-radius:999px"')}</div></div>
@@ -355,9 +368,16 @@ function progressView(){
   const a=plan(d),l=log(d),done=a.filter(t=>l.done[t.id]).length,tp=pct(d),st=streak();
   const doneDays=Object.keys(s.logs).filter(k=>pct(k)>=50).length;
   const planDay=s.profile.start>today()?0:d,dayPct=Math.round(planDay/Math.max(1,s.profile.duration)*100);
-  const curW=+(s.weights.at(-1)?.kg??s.profile.weight),diff=(curW-+s.profile.weight);
+  const curW=+(s.weights.at(-1)?.kg??s.profile.weight),diff=(curW-+s.profile.weight),lost=+(s.profile.weight-curW);
   const chg=s.weights.length?(diff>0?'+':'')+diff.toFixed(1).replace(/\.0$/,'')+' kg':'0 kg';
   const ovPct=Math.round(doneDays/Math.max(1,s.profile.duration)*100);
+  const bmi=+(curW/((s.profile.height/100)**2)).toFixed(1),bmiCat=bmi<18.5?'Underweight':bmi<25?'Normal':bmi<30?'Overweight':'Obese';
+  const moodIc=m=>m==='Strong'?'💪':m==='Good'?'😊':m==='Tired'?'😴':'';
+  const goalSpan=Math.max(0.1,s.profile.weight-s.profile.target);
+  const badges=[
+    ['🔥 3-Day Streak',st>=3],['🏆 7-Day Streak',st>=7],['⚖️ First 1 kg Lost',lost>=1],
+    ['🎯 50% Goal',s.profile.weight>s.profile.target&&lost>=goalSpan*0.5],['🎉 Goal Reached',curW<=s.profile.target]
+  ];
   return `<div class="po-card">
     <div class="row between" style="margin-bottom:10px"><div style="font-size:16px;font-weight:700">📊 Progress Overview</div><span class="po-pill">📅 ${doneDays} of ${s.profile.duration} active</span></div>
     <div class="row between" style="font-size:13.5px"><span>Today's Progress</span><b style="font-size:18px;color:#7ef58a">${tp}%</b></div>
@@ -374,7 +394,11 @@ function progressView(){
   </div>
   <div class="card"><div class="row between" style="margin-bottom:8px"><h2 style="margin:0">📈 Last 7 Days Progress</h2><div class="seg">${btn('cmode','Weight',chartMode==='weight'?'on':'','data-m="weight"')}${btn('cmode','Waist',chartMode==='waist'?'on':'','data-m="waist"')}</div></div>
     ${chart()}
-    <div class="bars">${days.map(d=>`<div>${pct(d)}%<span style="height:${pct(d)*.7}%"></span>Day ${d}</div>`).join('')}</div>
+    <div class="bars">${days.map(k=>`<div>${pct(k)}%<span style="height:${pct(k)*.7}%"></span>Day ${k}${moodIc(s.logs[k]?.mood)?`<div style="font-size:12px">${moodIc(s.logs[k].mood)}</div>`:''}</div>`).join('')}</div>
+  </div>
+  <div class="card"><h2>🏅 Milestones &amp; BMI</h2>
+    <div class="row between" style="background:#f5faf7;border:1px solid #dfece5;border-radius:12px;padding:9px 12px"><span>Body Mass Index (BMI)</span><b>${bmi} · ${bmiCat}</b></div>
+    <div class="badges">${badges.map(([lbl,ok])=>`<span class="mbadge ${ok?'on':''}">${ok?'✓ ':''}${lbl}</span>`).join('')}</div>
   </div>
   <div class="card"><h2>⚖️ Add Measurement</h2>
     <form data-f="weight" class="grid">${field('📅 Date','date','date',today(),'required')}${field('⚖️ Weight (kg)','kg','number','','required min="1" step="0.1" placeholder="e.g. 81.5"')}${field('📏 Waist (cm, optional)','waist','number','','min="1" step="0.1" placeholder="e.g. 90"')}<button class="primary pill-btn" style="align-self:end">✓ Save</button></form>
@@ -480,6 +504,8 @@ const actions={
   remind:()=>askPin('Reminder Lock',()=>{s.remind=s.remind===false}),
   alarm:()=>askPin('Alarm Mode Lock',()=>{s.alarm=s.alarm===false}),
   flyTog:()=>s.fly=s.fly===false,
+  mood:b=>{const m=b.dataset.m;log().mood=log().mood===m?'':m},
+  bkLater:()=>{s.lastBackup=today();toast('Backup reminder snoozed for 7 days')},
   mtog:b=>{const k=b.dataset.k;askPin('Mission Lock',()=>{s.mission[k]=k==='allLoud'?s.mission[k]===false:!s.mission[k]})},
   chgPin:()=>askPin('Verify Current Key',()=>askNewPin()),
   resetPlans:()=>askPin('Reset Daily Plans',()=>askConfirm('Reset Daily Plans','Reset all daily plans back to the default schedule?',()=>{s.plans={};delete s.maker;toast('Daily plans reset')})),
@@ -489,7 +515,7 @@ const actions={
   newPlan:()=>askConfirm('Start a new plan','Day 1 will be today. Old records are kept.',()=>{reschedulePeriod(today(),s.profile.duration);day=1;toast('New plan started')}),
   test:()=>{app.test();toast('Reminder coming in about 10 seconds')},
   perm:()=>app.settings(),
-  backup:()=>{const data=JSON.stringify({...s,pin:undefined},null,2);if(app)return app.exportBackup(data);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='fitroutine-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
+  backup:()=>{s.lastBackup=today();save();const data=JSON.stringify({...s,pin:undefined},null,2);if(app)return app.exportBackup(data);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='fitroutine-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
   import:()=>$('file').click()
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){actions[b.dataset.a](b);render()}});
@@ -580,6 +606,7 @@ window.finishMission=()=>{
 window.onAlarmState=(ringing,title)=>{if(ringing)openMission(title);else if(mState&&!mState.taskId&&!mState.waterN){mState=null;$('mission').hidden=true;app?.stopShake?.()}};
 if(app?.isAlarmRinging?.())openMission(app.getAlarmTitle?.());
 setInterval(()=>{if(app?.isAlarmRinging?.()&&(!mState||!mState.open))openMission(app.getAlarmTitle?.())},1200);
+setInterval(()=>{if(tab==='today'&&!document.hidden&&!$('dlg').open)render()},60000);
 let typing=false;
 document.addEventListener('input',e=>{if($('view').contains(e.target))typing=true});
 document.addEventListener('submit',()=>typing=false);
