@@ -341,7 +341,7 @@ const actions={
   tab:b=>{tab=b.dataset.n;if(tab==='today')day=dayNow();scrollTo(0,0)},
   goSettings:()=>{tab='settings';scrollTo(0,0)},
   prev:()=>day=Math.max(1,day-1),next:()=>day=Math.min(s.profile.duration,day+1),
-  tick:b=>log().done[b.dataset.id]=!log().done[b.dataset.id],
+  tick:b=>{const id=b.dataset.id,d=log().done,m=s.mission||{};if(!d[id]&&(m.shake||m.math||m.hold)){const t=plan().find(x=>x.id===id);openMission(t?.name||'Complete Activity',id);return}d[id]=!d[id]},
   water:b=>{const n=+b.dataset.n;log().water=log().water===n?n-1:n},
   edit:b=>editor(b.dataset.id),add:()=>editor(),close:()=>$('dlg').close(),
   del:b=>{const d=day,old=plan().slice();s.plans[d]=old.filter(t=>t.id!==b.dataset.id);$('dlg').close();toast('Activity deleted',()=>s.plans[d]=old)},
@@ -384,40 +384,40 @@ render();
 function hideSplash(){const sp=$('splash');if(!sp||sp.classList.contains('hide'))return;sp.classList.add('hide');setTimeout(()=>sp.remove(),700)}
 setTimeout(hideSplash,4000);
 let mState=null,holdTmr=null,holdPct=0;
-function openMission(title){
+function openMission(title,taskId){
   const m=s.mission||{};
-  if(!m.noStop&&!m.shake&&!m.math&&!m.hold){app?.stopAlarm?.();return}
+  if(!taskId&&!m.noStop&&!m.shake&&!m.math&&!m.hold){app?.stopAlarm?.();return}
   if(mState&&mState.open)return;
   const a=12+Math.floor(Math.random()*25),b=11+Math.floor(Math.random()*25);
-  mState={open:true,title:title||'FitRoutine Alarm',shakes:0,shakeNeed:15,a,b,ans:a+b,mathOk:!m.math,holdOk:!m.hold};
+  mState={open:true,title:title||'FitRoutine Alarm',taskId:taskId||'',shakes:0,shakeNeed:15,a,b,ans:a+b,mathOk:!m.math,holdOk:!m.hold};
   if(m.shake)app?.startShake?.();
   renderMission();
 }
 function renderMission(){
   const el=$('mission');
   if(!mState||!mState.open){el.hidden=true;return}
-  const m=s.mission||{},shakeOk=!m.shake||mState.shakes>=mState.shakeNeed,ready=shakeOk&&mState.mathOk&&mState.holdOk;
+  const m=s.mission||{},shakeOk=!m.shake||mState.shakes>=mState.shakeNeed,ready=shakeOk&&mState.mathOk&&mState.holdOk,isTask=!!mState.taskId;
   el.hidden=false;
   el.innerHTML=`<div class="m-card">
-    <div style="font-size:12px;font-weight:700;color:#0d6b47">⏰ ALARM RINGING</div>
+    <div class="row between"><div style="font-size:12px;font-weight:700;color:#0d6b47">${isTask?'✅ COMPLETE ACTIVITY':'⏰ ALARM RINGING'}</div>${isTask?`<button type="button" class="icon-btn" onclick="cancelMission()" aria-label="Cancel">✕</button>`:''}</div>
     <h2 style="margin:4px 0 10px">${esc(mState.title)}</h2>
     ${m.shake?`<div class="m-step ${shakeOk?'ok':''}"><b>1. Shake / Move your phone (${Math.min(mState.shakes,mState.shakeNeed)} / ${mState.shakeNeed})</b><div class="m-bar"><i style="width:${Math.min(100,mState.shakes/mState.shakeNeed*100)}%"></i></div></div>`:''}
     ${m.math?`<div class="m-step ${mState.mathOk?'ok':''}"><b>Solve: ${mState.a} + ${mState.b} = ?</b>${mState.mathOk?' <span style="color:#0d6b47">✓ Solved</span>':`<div class="row" style="margin-top:6px"><input id="mAns" type="number" inputmode="numeric" placeholder="Answer"><button type="button" class="primary" onclick="checkMath()">Check</button></div>`}</div>`:''}
     ${m.hold?`<div class="m-step ${mState.holdOk?'ok':''}"><b>${mState.holdOk?'✓ Confirmed!':'Hold button for 3 seconds to confirm'}</b>${mState.holdOk?'':`<button type="button" class="hold-btn" style="margin-top:8px" onpointerdown="startHold()" onpointerup="endHold()" onpointercancel="endHold()" onpointerleave="endHold()"><i id="hBar" style="width:${holdPct}%"></i><span>Hold "I Did It" (3s)</span></button>`}</div>`:''}
-    <button type="button" class="primary pill-btn" style="margin-top:10px;opacity:${ready?1:.45}" ${ready?'':'disabled'} onclick="finishMission()">${ready?'✓ Stop Alarm & Mark Done':'Complete missions above to stop'}</button>
+    <button type="button" class="primary pill-btn" style="margin-top:10px;opacity:${ready?1:.45}" ${ready?'':'disabled'} onclick="finishMission()">${ready?(isTask?'✓ Mark Activity Done':'✓ Stop Alarm & Mark Done'):'Complete challenge above'}</button>
   </div>`;
 }
+window.cancelMission=()=>{clearInterval(holdTmr);mState=null;$('mission').hidden=true;app?.stopShake?.()};
 window.onShakeStep=()=>{if(!mState||!mState.open)return;mState.shakes++;renderMission()};
 window.checkMath=()=>{const v=Number($('mAns')?.value);if(v===mState.ans){mState.mathOk=true;renderMission()}else toast('Try again')};
 window.startHold=()=>{if(!mState||mState.holdOk)return;clearInterval(holdTmr);holdPct=0;holdTmr=setInterval(()=>{holdPct=Math.min(100,holdPct+5);const b=$('hBar');if(b)b.style.width=holdPct+'%';if(holdPct>=100){clearInterval(holdTmr);mState.holdOk=true;renderMission()}},150)};
 window.endHold=()=>{clearInterval(holdTmr);holdPct=0;const b=$('hBar');if(b)b.style.width='0%'};
 window.finishMission=()=>{
   if(!mState)return;
-  const t=mState.title;mState=null;$('mission').hidden=true;
-  app?.stopShake?.();app?.stopAlarm?.();
-  const item=plan(dayNow()).find(x=>x.name===t&&!log(dayNow()).done[x.id]);
-  if(item){log(dayNow()).done[item.id]=true;render()}
-  toast('Great job! Alarm stopped.');
+  const t=mState.title,tid=mState.taskId;mState=null;$('mission').hidden=true;
+  app?.stopShake?.();
+  if(tid){log().done[tid]=true;render();toast('Activity completed!')}
+  else{app?.stopAlarm?.();const item=plan(dayNow()).find(x=>x.name===t&&!log(dayNow()).done[x.id]);if(item){log(dayNow()).done[item.id]=true;render()}toast('Great job! Alarm stopped.')}
 };
 window.onAlarmState=(ringing,title)=>{if(ringing)openMission(title);else if(mState){mState=null;$('mission').hidden=true;app?.stopShake?.()}};
 if(app?.isAlarmRinging?.())openMission(app.getAlarmTitle?.());
