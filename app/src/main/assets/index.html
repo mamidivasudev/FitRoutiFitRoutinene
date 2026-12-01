@@ -278,9 +278,10 @@ function splitName(name){
 }
 function dayBar(){return `<div class="daybar">${btn('prev','‹','','aria-label="Previous day"')}<div class="day-sel"><span>📅 Day ${day} · ${dateOf(day)}${dateKey(day)===today()?' (today)':''}</span><span>⌄</span><select data-c="day" aria-label="Day">${Array.from({length:s.profile.duration},(_,i)=>`<option value="${i+1}" ${i+1===day?'selected':''}>Day ${i+1} · ${dateOf(i+1)}${dateKey(i+1)===today()?' (today)':''}</option>`).join('')}</select></div>${btn('next','›','','aria-label="Next day"')}</div>`}
 function windowTimer(){
-  const now=new Date(),cur=now.getHours()*60+now.getMinutes(),em=mins(s.profile.eat),fm=mins(s.profile.fast);
-  const eating=cur>=em&&cur<fm,left=eating?fm-cur:(cur<em?em-cur:1440-cur+em);
-  return{eating,txt:`⏳ ${Math.floor(left/60)}h ${left%60}m left`};
+  const now=new Date(),cur=now.getHours()*3600+now.getMinutes()*60+now.getSeconds(),em=mins(s.profile.eat)*60,fm=mins(s.profile.fast)*60;
+  const eating=cur>=em&&cur<fm,left=eating?fm-cur:(cur<em?em-cur:86400-cur+em);
+  const h=Math.floor(left/3600),m=Math.floor((left%3600)/60),sec=left%60;
+  return{eating,txt:`⏳ ${h}h ${String(m).padStart(2,'0')}m ${String(sec).padStart(2,'0')}s`};
 }
 function todayView(){
   const a=sorted(),l=log(),n=a.filter(t=>l.done[t.id]).length,p=pct(day),now=new Date(),cur=now.getHours()*60+now.getMinutes();
@@ -293,8 +294,8 @@ function todayView(){
   return `${s.fly!==false?`<div class="fly" onpointerdown="this.classList.add('paused')" onpointerup="this.classList.remove('paused')" onpointercancel="this.classList.remove('paused')" onpointerleave="this.classList.remove('paused')"><div class="fly-track"><span>${fTxt}</span><span>${fTxt}</span></div></div>`:''}
   ${bkDays>=7?`<div class="card" style="background:#eef5fb;border-color:#b8d4ee;padding:10px 12px;margin:8px 0"><div class="row between"><div><b>💾 Weekly Backup Reminder</b><div class="muted">It's been ${bkDays} days since your last backup.</div></div><div class="row" style="gap:6px">${btn('backup','Export','primary','style="min-height:32px;padding:4px 10px;font-size:12px"')}${btn('bkLater','Later','','style="min-height:32px;padding:4px 10px;font-size:12px"')}</div></div></div>`:''}
   ${finished()?`<div class="card" style="background:#fff8e6;border-color:#efd588"><h2>🏁 Your ${s.profile.duration}-day plan is finished</h2><p class="muted">Reminders have stopped. Your old records are kept.</p>${btn('newPlan','Start a new plan today','primary pill-btn')}</div>`:''}<div class="pills3">
-    <div class="pill-box eat"><small>🍽️ Eating</small><b>${nice(s.profile.eat)}–${nice(s.profile.fast)}</b>${wt.eating?`<div style="font-size:12.5px;font-weight:800;color:#0d6b47;margin-top:3px">${wt.txt}</div>`:''}</div>
-    <div class="pill-box fast"><small>⏱️ Fasting</small><b>${nice(s.profile.fast)}–${nice(s.profile.eat)}</b>${!wt.eating?`<div style="font-size:12.5px;font-weight:800;color:#a32626;margin-top:3px">${wt.txt}</div>`:''}</div>
+    <div class="pill-box eat"><small>🍽️ Eating</small><b>${nice(s.profile.eat)}–${nice(s.profile.fast)}</b>${wt.eating?`<div id="wtTick" data-eat="1" style="font-size:12px;font-weight:800;color:#0d6b47;margin-top:3px">${wt.txt}</div>`:''}</div>
+    <div class="pill-box fast"><small>⏱️ Fasting</small><b>${nice(s.profile.fast)}–${nice(s.profile.eat)}</b>${!wt.eating?`<div id="wtTick" data-eat="0" style="font-size:12px;font-weight:800;color:#a32626;margin-top:3px">${wt.txt}</div>`:''}</div>
     <div class="pill-box day"><small>📅 Day ${day}/${s.profile.duration}</small><b>${dateOf(day)}</b></div>
   </div>
   <div class="card overview">
@@ -606,7 +607,7 @@ window.finishMission=()=>{
 window.onAlarmState=(ringing,title)=>{if(ringing)openMission(title);else if(mState&&!mState.taskId&&!mState.waterN){mState=null;$('mission').hidden=true;app?.stopShake?.()}};
 if(app?.isAlarmRinging?.())openMission(app.getAlarmTitle?.());
 setInterval(()=>{if(app?.isAlarmRinging?.()&&(!mState||!mState.open))openMission(app.getAlarmTitle?.())},1200);
-setInterval(()=>{if(tab==='today'&&!document.hidden&&!$('dlg').open)render()},60000);
+setInterval(()=>{const el=$('wtTick');if(!el||document.hidden)return;const wt=windowTimer();if(String(wt.eating?1:0)!==el.dataset.eat)render();else el.textContent=wt.txt},1000);
 let typing=false;
 document.addEventListener('input',e=>{if($('view').contains(e.target))typing=true});
 document.addEventListener('submit',()=>typing=false);
