@@ -326,7 +326,7 @@ function todayView(){
       <div class="glasses">${Array.from({length:Math.min(20,Math.max(g,l.water))},(_,i)=>btn('water',`${i<waterActs.length?`<i class="wdot" title="${nice(waterActs[i].time)}"></i>`:''}<span class="ic">${i<l.water?'💧':'🥛'}</span><span>${i+1}${i<l.water?' ✓':''}</span>${i<waterActs.length?`<small class="wtime">${nice(waterActs[i].time)}</small>`:''}`,'glass'+(i<l.water?' on':''),`data-n="${i+1}" data-wid="${i<waterActs.length?esc(waterActs[i].id):''}" onpointerdown="wPressStart(this)" onpointerup="wPressEnd()" onpointercancel="wPressEnd()" oncontextmenu="return false" aria-label="${i+1} glasses"`)).join('')}</div>
     </div>
     <div class="card"><h2>📊 Today's Status</h2><div class="tlist">
-      <div class="trow" data-a="stepsLog" style="cursor:pointer"><span>👟 Steps</span><b>${stepsTot.toLocaleString()} / ${sg.toLocaleString()} ›</b></div>
+      <div class="trow" data-a="stepsLog" style="cursor:pointer"><span>👟 Steps</span><b>${stepsTot.toLocaleString()} ›</b></div>
       <div class="trow"><span>⚖️ Weight</span><b>${curW} kg${wDiff!==0?` (${wDiff>0?'+':''}${wDiff} kg)`:''}</b></div>
       <div class="trow"><span>🎯 Target Weight</span><b>${esc(s.profile.target)} kg${left>0?` (${left} kg left)`:' 🎉'}</b></div>
       <div class="trow"><span>🔥 Streak</span><b>${st} ${st===1?'Day':'Days'}</b></div>
