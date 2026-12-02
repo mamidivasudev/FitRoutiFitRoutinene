@@ -207,7 +207,7 @@ function normalize(x){
 }
 let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
 s=s&&s.profile?normalize(s):defaults();
-let tab='today',day,undoFn,timer,chartMode='weight',showMaker=false,editProf=false;
+let tab='today',day,undoFn,timer,chartMode='weight',histFilter='all',showMaker=false,editProf=false;
 const rawDay=()=>Math.round((new Date(today())-new Date(s.profile.start))/864e5)+1||1;
 const finished=()=>rawDay()>s.profile.duration;
 function dayNow(){return Math.max(1,Math.min(s.profile.duration,rawDay()))}
@@ -413,6 +413,9 @@ function progressView(){
   <div class="card"><div class="row between" style="margin-bottom:8px"><h2 style="margin:0">👟 Last 7 Days Steps</h2><span class="badge">Total: ${totalSteps.toLocaleString()}</span></div>
     <div class="bars">${days.map(k=>{const sc=stepsFor(k),h=sc?Math.max(8,Math.round(sc/maxSteps*70)):0;return `<div>${sc?sc.toLocaleString():0}<span style="height:${h}%;background:#1d9466"></span>Day ${k}</div>`}).join('')}</div>
   </div>
+  <div class="card"><div class="row between" style="margin-bottom:8px"><h2 style="margin:0">📅 Day-by-Day History</h2><div class="seg">${btn('hfilt','All',histFilter==='all'?'on':'','data-f="all"')}${btn('hfilt','Missed',histFilter==='missed'?'on':'','data-f="missed"')}</div></div>
+    ${(()=>{const list=[];for(let k=d;k>=1;k--){const pa=plan(k),pl=log(k),dn=pa.filter(t=>pl.done[t.id]).length,p=pct(k),sc=stepsFor(k),dk=dateKey(k),wt=s.weights.find(x=>x.date===dk),miss=pa.length-dn;if(histFilter==='missed'&&miss===0&&pl.water>=s.profile.water)continue;list.push(`<div data-a="dayDet" data-k="${k}" style="padding:8px 0;border-bottom:1px solid #edf3ef;cursor:pointer"><div class="row between"><b>Day ${k} · ${esc(fmtDate(dk))}</b><span class="badge" style="background:${p===100?'#e5f4ec':p>=50?'#fef9c3':'#fee2e2'};color:${p===100?'#0d6b47':p>=50?'#854d0e':'#b91c1c'}">${p}%</span></div><div class="row wrap muted" style="gap:10px;margin-top:4px"><span>✅ ${dn}/${pa.length}${miss?` (${miss} missed)`:''}</span><span>💧 ${pl.water}/${s.profile.water}</span><span>👟 ${sc.toLocaleString()}</span>${wt?`<span>⚖️ ${esc(wt.kg)} kg</span>`:''}</div></div>`)}return list.join('')||'<p class="muted">No missed days!</p>'})()}
+  </div>
   <div class="card"><h2>🏅 Milestones &amp; BMI</h2>
     <div class="row between" style="background:#f5faf7;border:1px solid #dfece5;border-radius:12px;padding:9px 12px"><span>Body Mass Index (BMI)</span><b>${bmi} · ${bmiCat}</b></div>
     <div class="badges">${badges.map(([lbl,ok])=>`<span class="mbadge ${ok?'on':''}">${ok?'✓ ':''}${lbl}</span>`).join('')}</div>
@@ -492,6 +495,11 @@ function editor(id){
   $('dlg').showModal();
   initWheel(hh,mm);
 }
+function dayDet(k){
+  const pa=plan(k).slice().sort((a,b)=>a.time.localeCompare(b.time)),pl=log(k),dk=dateKey(k),sc=(pl.steps||[]).reduce((sum,x)=>sum+x.count,0),miss=pa.filter(t=>!pl.done[t.id]);
+  $('dlg').innerHTML=`<div class="grid"><div class="row between full"><h2 style="margin:0">📅 Day ${k} · ${esc(fmtDate(dk))}</h2>${btn('close','✕','icon-btn','aria-label="Close"')}</div><div class="row wrap muted full" style="gap:10px"><span>✅ ${pa.length-miss.length}/${pa.length}</span><span>💧 ${pl.water}/${s.profile.water}</span><span>👟 ${sc.toLocaleString()} steps</span></div><div class="full" style="font-weight:700;font-size:13px;margin-top:4px">${miss.length?`❌ Missed Activities (${miss.length})`:'🎉 All activities completed!'}</div><div class="full" style="max-height:45vh;overflow:auto">${miss.map(t=>`<div class="row" style="padding:5px 0;border-bottom:1px dashed #e6efe9"><span class="tpill">${nice(t.time)}</span><span style="font-size:13px">${esc(splitName(t.name)[0])}</span></div>`).join('')}</div></div>`;
+  $('dlg').showModal();
+}
 function actMenu(id){
   const t=plan().find(x=>x.id===id);if(!t)return;
   const on=t.notify!==false;
@@ -567,6 +575,8 @@ const actions={
   makerTog:()=>showMaker=!showMaker,
   profTog:()=>editProf=!editProf,
   cmode:b=>chartMode=b.dataset.m,
+  hfilt:b=>histFilter=b.dataset.f,
+  dayDet:b=>dayDet(+b.dataset.k),
   newPlan:()=>askConfirm('Start a new plan','Day 1 will be today. Old records are kept.',()=>{reschedulePeriod(today(),s.profile.duration);day=1;toast('New plan started')}),
   test:()=>{app.test();toast('Reminder coming in about 10 seconds')},
   perm:()=>app.settings(),
