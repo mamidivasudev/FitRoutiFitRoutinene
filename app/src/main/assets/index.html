@@ -41,7 +41,7 @@ input,select{width:100%;min-width:0}label{display:grid;gap:4px;font-size:12.5px;
 .two-col .card{margin:0}
 .glasses{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:5px}
 .glass{padding:2px;min-height:32px;border-radius:8px;border:1px solid #d5e2db;background:#f4f7f5;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12.5px;line-height:1;position:relative}
-.glass span{font-size:9.5px;color:var(--mu);margin-top:1px;font-weight:700}.glass .ic{filter:grayscale(1);opacity:.4}.glass.on{background:#1565c0;border-color:#0d47a1;color:#fff}.glass.on .ic{filter:none;opacity:1}.glass.on span{color:#fff}.wdot{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:#16a34a}.glass.on .wdot{background:#86efac}
+.glass span{font-size:9.5px;color:var(--mu);margin-top:1px;font-weight:700}.glass .ic{filter:grayscale(1);opacity:.4}.glass.on{background:#1565c0;border-color:#0d47a1;color:#fff}.glass.on .ic{filter:none;opacity:1}.glass.on span{color:#fff}.wdot{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:#16a34a}.glass.on .wdot{background:#86efac}.wtime{font-size:8.5px;line-height:1.1;color:#0d6b47;font-weight:700;white-space:nowrap;margin-top:1px}.glass.on .wtime{color:#d9f9e6}
 .tlist{display:grid;gap:3px;font-size:12.5px}.trow{display:flex;justify-content:space-between;gap:8px;padding:2.5px 0;border-bottom:1px dashed #e6efe9}.trow:last-child{border-bottom:0}
 .badge{background:#e5f4ec;color:#0d6b47;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
 .sched-item{display:flex;align-items:center;gap:8px;padding:9px 8px;border-bottom:1px solid #edf3ef;border-radius:12px;scroll-margin-top:90px;transition:box-shadow .3s}
@@ -308,7 +308,7 @@ function todayView(){
     <div class="pill-box day"><small>📅 Day ${day}/${s.profile.duration}</small><b>${dateOf(day)}</b></div>
   </div>
   <div class="card overview">
-    <div class="row" style="gap:8px"><div class="ring" style="--p:${p}"><b>${p}%</b></div><div><div style="font-size:14.5px;font-weight:700">${n}/${a.length} done</div><div style="font-size:13px;font-weight:700;color:var(--tx);margin-top:2px">👟 ${stepsTot.toLocaleString()} steps</div></div></div>
+    <div class="row" style="gap:8px"><div class="ring" style="--p:${p}"><b>${p}%</b></div><div><div style="font-size:14.5px;font-weight:700">${n}/${a.length} done</div><div style="display:inline-flex;flex-direction:column;font-size:13px;font-weight:700;color:var(--tx);margin-top:2px;line-height:1.15"><span>👟 ${stepsTot.toLocaleString()}</span><span style="text-align:right;font-size:11px;color:var(--mu)">steps</span></div></div></div>
     <div><div style="font-size:12px;font-weight:700;margin-bottom:4px">🎯 Goals</div><div class="goals">
       <div class="goal-tile"><small>Start</small><b>${esc(s.profile.weight)}kg</b></div>
       <div class="goal-tile"><small>Target</small><b>${esc(s.profile.target)}kg</b></div>
@@ -319,7 +319,7 @@ function todayView(){
   :(day===dayNow()&&n===a.length&&n?`<div class="card" style="background:#eaf7ef;border-color:#bfe3cc;padding:10px 12px;margin:8px 0;text-align:center;font-weight:700;color:#0d6b47">🎉 All activities done for today!</div>`:'')}
   <div class="two-col">
     <div class="card"><div class="row between"><h2 style="margin:0">💧 Water Intake</h2><span class="muted"><b>${l.water} / ${g}</b> (${liters} L)</span></div>
-      <div class="glasses">${Array.from({length:Math.min(20,Math.max(g,l.water))},(_,i)=>btn('water',`${i<waterActs.length?`<i class="wdot" title="${nice(waterActs[i].time)}"></i>`:''}<span class="ic">${i<l.water?'💧':'🥛'}</span><span>${i+1}${i<l.water?' ✓':''}</span>`,'glass'+(i<l.water?' on':''),`data-n="${i+1}" aria-label="${i+1} glasses"`)).join('')}</div>
+      <div class="glasses">${Array.from({length:Math.min(20,Math.max(g,l.water))},(_,i)=>btn('water',`${i<waterActs.length?`<i class="wdot" title="${nice(waterActs[i].time)}"></i>`:''}<span class="ic">${i<l.water?'💧':'🥛'}</span><span>${i+1}${i<l.water?' ✓':''}</span>${i<waterActs.length?`<small class="wtime">${nice(waterActs[i].time)}</small>`:''}`,'glass'+(i<l.water?' on':''),`data-n="${i+1}" aria-label="${i+1} glasses"`)).join('')}</div>
     </div>
     <div class="card"><h2>📊 Today's Status</h2><div class="tlist">
       <div class="trow"><span>👟 Steps</span><b>${stepsTot.toLocaleString()}</b></div>
