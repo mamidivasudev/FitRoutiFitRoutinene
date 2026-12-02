@@ -19,7 +19,7 @@ main{max-width:640px;margin:6px auto 0;padding:0 12px 12px;position:relative;z-i
 .card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:11px 12px;margin:7px 0;box-shadow:0 2px 8px rgba(13,107,71,.05)}
 h2{font-size:16px;margin:0 0 8px;font-weight:700;display:flex;align-items:center;gap:6px}
 button,input,select{font:inherit;color:inherit;border:1px solid #cddbd3;border-radius:11px;padding:9px 12px;background:#fff;min-height:42px}
-button{cursor:pointer}.primary{background:var(--g);color:#fff;border-color:var(--g);font-weight:600}.danger{color:#a32626}
+button{cursor:pointer}.primary{background:var(--g);color:#fff;border-color:var(--g);font-weight:600}.danger{background:#dc2626;color:#fff;border-color:#dc2626;font-weight:600}
 input,select{width:100%;min-width:0}label{display:grid;gap:4px;font-size:12.5px;color:var(--mu)}label>*{font-size:14.5px;color:var(--tx)}
 .date-wrap{position:relative;display:flex;align-items:center;justify-content:space-between;border:1px solid #cddbd3;border-radius:11px;padding:9px 12px;background:#fff;min-height:42px;font-size:14.5px;color:var(--tx)}
 .date-wrap input[type=date]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
@@ -432,7 +432,7 @@ function progressView(){
   </div>
   <div class="card"><h2>⚖️ Update Measurement</h2>
     <form data-f="weight" class="grid">${field('📅 Date','date','date',today(),'required')}${field('⚖️ Weight (kg)','kg','number','','required min="1" step="0.1" placeholder="e.g. 81.5"')}${field('📏 Waist (cm, optional)','waist','number','','min="1" step="0.1" placeholder="e.g. 90"')}<button class="primary pill-btn" style="align-self:end">✓ Save</button></form>
-    ${s.weights.length?`<div style="margin-top:10px">${s.weights.map((w,i)=>`<div class="row between" style="padding:6px 0;border-bottom:1px solid #edf3ef"><span>${esc(fmtDate(w.date))} · <b>${esc(w.kg)} kg</b>${w.waist?' · '+esc(w.waist)+' cm':''}</span>${btn('delw','✕','danger',`data-n="${i}" aria-label="Delete measurement"`)}</div>`).reverse().join('')}</div>`:''}
+    ${s.weights.length?`<div style="margin-top:10px">${s.weights.map((w,i)=>`<div class="row between" style="padding:6px 0;border-bottom:1px solid #edf3ef"><span>${esc(fmtDate(w.date))} · <b>${esc(w.kg)} kg</b>${w.waist?' · '+esc(w.waist)+' cm':''}</span>${btn('delw','🗑️ Delete','danger',`data-n="${i}" style="min-height:30px;padding:3px 10px;font-size:12px;border-radius:10px" aria-label="Delete measurement"`)}</div>`).reverse().join('')}</div>`:''}
   </div>
   <div class="card"><h2>📉 Your Trend</h2><div class="trend-split">
     <div class="trend-box"><div class="trend-ic">⚖️</div><div><div class="muted">Latest Weight</div><b class="blink" style="font-size:18px">${esc(curW)} kg</b></div></div>
@@ -490,7 +490,7 @@ window.wPressEnd=()=>clearTimeout(wPressTmr);
 function editor(id,defName){
   const t=plan().find(x=>x.id===id)||{time:'08:00',name:defName||''},[hh,mm]=t.time.split(':').map(Number);
   $('dlg').innerHTML=`<form data-f="task" data-id="${esc(id||'')}" class="grid" style="gap:7px">
-    <div class="row between full"><div><h2 style="margin:0;font-size:15px">${id?'Edit':'Add'} activity</h2><div class="muted">📅 Day ${day} · ${esc(dateOf(day))}</div></div><div class="row" style="gap:4px">${id?btn('del','🗑️','icon-btn',`data-id="${esc(id)}" aria-label="Delete" style="background:#fee2e2;color:#dc2626;border-radius:10px"`):''}${btn('close','✕','icon-btn','aria-label="Close"')}</div></div>
+    <div class="row between full"><div><h2 style="margin:0;font-size:15px">${id?'Edit':'Add'} activity</h2><div class="muted">📅 Day ${day} · ${esc(dateOf(day))}</div></div><div class="row" style="gap:4px">${id?btn('del','🗑️','danger icon-btn',`data-id="${esc(id)}" aria-label="Delete" style="background:#dc2626;color:#fff;border-radius:10px"`):''}${btn('close','✕','icon-btn','aria-label="Close"')}</div></div>
     <input type="hidden" name="time" id="edTime" value="${esc(t.time)}">
     <div class="twheel-wrap">
       <div class="twheel-band"></div>
@@ -517,7 +517,7 @@ function dayDet(k){
 function actMenu(id){
   const t=plan().find(x=>x.id===id);if(!t)return;
   const on=t.notify!==false;
-  $('dlg').innerHTML=`<div class="grid"><div class="row between full"><h2 style="margin:0">${iconOf(t.name)} ${esc(splitName(t.name)[0])}</h2>${btn('close','✕','icon-btn','aria-label="Close"')}</div><div class="muted full" style="margin-top:-4px">⏰ ${nice(t.time)}</div>${btn('edit','✏️ Edit Activity','full',`data-id="${esc(id)}" style="text-align:left;font-weight:600"`)}${btn('togNotify',`${on?'🔔 Alarm: On':'🔕 Alarm: Off'}`,'full',`data-id="${esc(id)}" style="text-align:left;font-weight:600;color:${on?'#0d6b47':'#66786f'}"`)}${btn('del','🗑️ Delete Activity','full',`data-id="${esc(id)}" style="text-align:left;font-weight:600;background:#fee2e2;color:#dc2626;border-color:#fecaca"`)}</div>`;
+  $('dlg').innerHTML=`<div class="grid"><div class="row between full"><h2 style="margin:0">${iconOf(t.name)} ${esc(splitName(t.name)[0])}</h2>${btn('close','✕','icon-btn','aria-label="Close"')}</div><div class="muted full" style="margin-top:-4px">⏰ ${nice(t.time)}</div>${btn('edit','✏️ Edit Activity','full',`data-id="${esc(id)}" style="text-align:left;font-weight:600"`)}${btn('togNotify',`${on?'🔔 Alarm: On':'🔕 Alarm: Off'}`,'full',`data-id="${esc(id)}" style="text-align:left;font-weight:600;color:${on?'#0d6b47':'#66786f'}"`)}${btn('del','🗑️ Delete Activity','danger full',`data-id="${esc(id)}" style="text-align:left"`)}</div>`;
   $('dlg').showModal();
 }
 function initWheel(hh,mm){
@@ -546,7 +546,7 @@ function initWheel(hh,mm){
 let pinCb=null,confirmCb=null;
 function stepsLog(){
   const list=log().steps||[],tot=list.reduce((sum,x)=>sum+x.count,0),sg=s.profile.stepsGoal||8000;
-  $('dlg').innerHTML=`<div class="grid"><div class="row between full"><h2 style="margin:0">👟 Steps · Day ${day}</h2>${btn('close','✕','icon-btn','aria-label="Close"')}</div><div class="row between full"><span class="muted">${esc(dateOf(day))}</span><span class="badge">${tot.toLocaleString()} / ${sg.toLocaleString()}</span></div><div class="full" style="max-height:42vh;overflow:auto">${list.length?list.map(st=>{const dt=new Date(st.at),tm=nice(clock(dt.getHours()*60+dt.getMinutes()));return `<div class="row between" style="padding:6px 0;border-bottom:1px dashed #e6efe9"><span><b>${st.count.toLocaleString()}</b> steps <span class="muted">· ${esc(tm)}</span></span>${btn('delStep','✕','danger',`data-id="${esc(st.id)}" style="min-height:28px;padding:2px 8px" aria-label="Delete steps"`)}</div>`}).reverse().join(''):'<p class="muted">No steps logged for this day yet.</p>'}</div>${btn('addSteps','+ Add Steps','primary full pill-btn')}</div>`;
+  $('dlg').innerHTML=`<div class="grid"><div class="row between full"><h2 style="margin:0">👟 Steps · Day ${day}</h2>${btn('close','✕','icon-btn','aria-label="Close"')}</div><div class="row between full"><span class="muted">${esc(dateOf(day))}</span><span class="badge">${tot.toLocaleString()} / ${sg.toLocaleString()}</span></div><div class="full" style="max-height:42vh;overflow:auto">${list.length?list.map(st=>{const dt=new Date(st.at),tm=nice(clock(dt.getHours()*60+dt.getMinutes()));return `<div class="row between" style="padding:6px 0;border-bottom:1px dashed #e6efe9"><span><b>${st.count.toLocaleString()}</b> steps <span class="muted">· ${esc(tm)}</span></span>${btn('delStep','🗑️ Delete','danger',`data-id="${esc(st.id)}" style="min-height:28px;padding:3px 10px;font-size:12px;border-radius:10px" aria-label="Delete steps"`)}</div>`}).reverse().join(''):'<p class="muted">No steps logged for this day yet.</p>'}</div>${btn('addSteps','+ Add Steps','primary full pill-btn')}</div>`;
   $('dlg').showModal();
 }
 function askSteps(){
