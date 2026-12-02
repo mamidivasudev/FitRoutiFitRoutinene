@@ -468,7 +468,7 @@ function render(){
 function editor(id){
   const t=plan().find(x=>x.id===id)||{time:'08:00',name:''},[hh,mm]=t.time.split(':').map(Number);
   $('dlg').innerHTML=`<form data-f="task" data-id="${esc(id||'')}" class="grid">
-    <div class="row between full"><h2 style="margin:0">${id?'Edit':'Add'} activity · Day ${day}</h2><div class="row" style="gap:4px">${id?btn('del','🗑️','icon-btn',`data-id="${esc(id)}" aria-label="Delete" style="background:#fee2e2;color:#dc2626;border-radius:10px"`):''}${btn('close','✕','icon-btn','aria-label="Close"')}</div></div>
+    <div class="row between full"><div><h2 style="margin:0">${id?'Edit':'Add'} activity</h2><div class="muted" style="margin-top:2px">📅 Day ${day} · ${esc(dateOf(day))}</div></div><div class="row" style="gap:4px">${id?btn('del','🗑️','icon-btn',`data-id="${esc(id)}" aria-label="Delete" style="background:#fee2e2;color:#dc2626;border-radius:10px"`):''}${btn('close','✕','icon-btn','aria-label="Close"')}</div></div>
     <input type="hidden" name="time" id="edTime" value="${esc(t.time)}">
     <div class="twheel-wrap">
       <div class="twheel-band"></div>
@@ -480,6 +480,8 @@ function editor(id){
     <label class="full">Activity<input name="name" required value="${esc(t.name)}"></label>
     <input type="hidden" name="notify" id="edNotify" value="${t.notify!==false?'1':'0'}">
     <div class="tog-row full"><span>🔔 Alarm / Notification</span><button type="button" class="tog-pill${t.notify!==false?' on':''}" onclick="const i=$('edNotify'),on=i.value==='0';i.value=on?'1':'0';this.textContent=on?'On':'Off';this.classList.toggle('on',on)">${t.notify!==false?'On':'Off'}</button></div>
+    <input type="hidden" name="applyLater" id="edLater" value="0">
+    <div class="tog-row full"><span>🔁 Apply to all later days</span><button type="button" class="tog-pill" onclick="const i=$('edLater'),on=i.value==='0';i.value=on?'1':'0';this.textContent=on?'On':'Off';this.classList.toggle('on',on)">Off</button></div>
     <button class="primary full pill-btn">✓ Save</button>
     <div class="tog-row" style="margin-top:10px"><span>🎯 Target Weight Flying Banner</span>${btn('flyTog',s.fly!==false?'On':'Off','tog-pill'+(s.fly!==false?' on':''))}</div>
   </form>`;
@@ -578,7 +580,7 @@ document.addEventListener('submit',e=>{
   if(form.dataset.f==='pin'){if(f.pin===(s.pin||'123456')){$('dlg').close();pinCb?.();pinCb=null;render()}else{const e=$('pinErr');if(e)e.hidden=false;form.pin.value='';form.pin.focus()}return}
   if(form.dataset.f==='newpin'){s.pin=f.pin.trim();$('dlg').close();toast('Security key updated');render();return}
   if(form.dataset.f==='steps'){const count=Math.floor(+f.count);if(!(count>0))return;const L=log();if(!Array.isArray(L.steps))L.steps=[];L.steps.push({id:uid(),count,at:Date.now()});$('dlg').close();toast('👟 '+count.toLocaleString()+' steps saved');render();return}
-  if(form.dataset.f==='task'){const id=form.dataset.id,item={time:f.time,name:f.name,notify:f.notify!=='0'};askConfirm(id?'Update Activity':'Add Activity',id?'Save changes to this activity?':'Add this new activity?',()=>{const t=plan().find(x=>x.id===id);if(t)Object.assign(t,item);else plan().push({id:uid(),...item});toast('Saved')});return}
+  if(form.dataset.f==='task'){const id=form.dataset.id,item={time:f.time,name:f.name,notify:f.notify!=='0'},later=f.applyLater==='1';askConfirm(id?'Update Activity':'Add Activity',(id?'Save changes to this activity':'Add this new activity')+(later?' (and all later days)?':'?'),()=>{const t=plan().find(x=>x.id===id),oldT=t?{...t}:null;if(t)Object.assign(t,item);else plan().push({id:uid(),...item});if(later)for(let i=day+1;i<=s.profile.duration;i++){const list=plan(i),m=oldT&&list.find(x=>x.time===oldT.time&&x.name===oldT.name);if(m)Object.assign(m,item);else list.push({id:uid(),...item})}toast(later?'Saved to Day '+day+' & later days':'Saved')});return}
   if(form.dataset.f==='weight'){askConfirm('Save Measurement',`Save ${f.kg} kg on ${fmtDate(f.date)}?`,()=>{s.weights.push(f);s.weights.sort((a,b)=>a.date.localeCompare(b.date));toast('Measurement saved')});return}
   if(form.dataset.f==='profile'){askConfirm('Save Profile','Update your profile and goals?',()=>{for(const k of ['age','height','weight','target','waist','targetWaist','duration','water'])f[k]=f[k]?Number(f[k]):'';f.duration=Math.floor(f.duration);f.water=Math.floor(f.water);const{start,duration,...rest}=f;Object.assign(s.profile,rest);reschedulePeriod(start||s.profile.start,Math.min(365,Math.max(1,duration||30)));day=dayNow();editProf=false;toast('Profile saved')});return}
   if(form.dataset.f==='maker'){
