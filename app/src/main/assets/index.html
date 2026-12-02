@@ -377,6 +377,9 @@ function chart(){
 function progressView(){
   const d=dayNow(),end=d,days=Array.from({length:Math.min(7,end)},(_,i)=>end-Math.min(7,end)+1+i);
   const a=plan(d),l=log(d),done=a.filter(t=>l.done[t.id]).length,tp=pct(d),st=streak();
+  const stepsFor=k=>(s.logs[k]?.steps||[]).reduce((sum,x)=>sum+x.count,0),stepsToday=stepsFor(d);
+  const totalSteps=Object.values(s.logs).reduce((sum,lg)=>sum+(lg?.steps||[]).reduce((x,y)=>x+y.count,0),0);
+  const maxSteps=Math.max(1000,...days.map(stepsFor));
   const doneDays=Object.keys(s.logs).filter(k=>pct(k)>=50).length;
   const planDay=s.profile.start>today()?0:d,dayPct=Math.round(planDay/Math.max(1,s.profile.duration)*100);
   const curW=+(s.weights.at(-1)?.kg??s.profile.weight),diff=(curW-+s.profile.weight),lost=+(s.profile.weight-curW);
@@ -396,16 +399,20 @@ function progressView(){
     <div class="row between" style="font-size:13px"><span>Target Days (${planDay} / ${s.profile.duration})</span><b style="font-size:15px;color:#fde047">${dayPct}%</b></div>
     <div class="sp-bar"><i style="width:${dayPct}%;background:linear-gradient(90deg,#facc15,#fde047)"></i></div>
     <div class="sp-stats">
-      <div><div>✅</div><b>${done}/${a.length}</b><small>Today Tasks</small></div>
-      <div><div>🔥</div><b>${st} ${st===1?'Day':'Days'}</b><small>Streak</small></div>
-      <div><div>⚖️</div><b class="blink">${esc(curW)} kg</b><small style="opacity:.95"><span style="color:#fff">Target weight:</span> <b class="blink" style="display:inline;font-size:13.5px;color:#7ef58a;font-weight:800">${esc(s.profile.target)} kg</b></small></div>
-      <div><div>📉</div><b>${esc(chg)}</b><small>Weight Change</small></div>
+      <div><div>✅</div><b>${done}/${a.length}</b><small>Tasks</small></div>
+      <div><div>🔥</div><b>${st}d</b><small>Streak</small></div>
+      <div><div>👟</div><b>${stepsToday.toLocaleString()}</b><small>Steps</small></div>
+      <div><div>⚖️</div><b class="blink">${esc(curW)} kg</b><small style="opacity:.95"><span style="color:#fff">Goal:</span> <b class="blink" style="display:inline;font-size:11.5px;color:#7ef58a;font-weight:800">${esc(s.profile.target)} kg</b></small></div>
+      <div><div>📉</div><b>${esc(chg)}</b><small>Change</small></div>
     </div>
     <div class="sp-quote">🌿 ${ovPct}% of ${s.profile.duration}-day journey active · Keep going!</div>
   </div>
   <div class="card"><div class="row between" style="margin-bottom:8px"><h2 style="margin:0">📈 Last 7 Days Progress</h2><div class="seg">${btn('cmode','Weight',chartMode==='weight'?'on':'','data-m="weight"')}${btn('cmode','Waist',chartMode==='waist'?'on':'','data-m="waist"')}</div></div>
     ${chart()}
     <div class="bars">${days.map(k=>`<div>${pct(k)}%<span style="height:${pct(k)*.7}%"></span>Day ${k}${moodIc(s.logs[k]?.mood)?`<div style="font-size:12px">${moodIc(s.logs[k].mood)}</div>`:''}</div>`).join('')}</div>
+  </div>
+  <div class="card"><div class="row between" style="margin-bottom:8px"><h2 style="margin:0">👟 Last 7 Days Steps</h2><span class="badge">Total: ${totalSteps.toLocaleString()}</span></div>
+    <div class="bars">${days.map(k=>{const sc=stepsFor(k),h=sc?Math.max(8,Math.round(sc/maxSteps*70)):0;return `<div>${sc?sc.toLocaleString():0}<span style="height:${h}%;background:#1d9466"></span>Day ${k}</div>`}).join('')}</div>
   </div>
   <div class="card"><h2>🏅 Milestones &amp; BMI</h2>
     <div class="row between" style="background:#f5faf7;border:1px solid #dfece5;border-radius:12px;padding:9px 12px"><span>Body Mass Index (BMI)</span><b>${bmi} · ${bmiCat}</b></div>
