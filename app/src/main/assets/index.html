@@ -69,7 +69,7 @@ input,select{width:100%;min-width:0}label{display:grid;gap:4px;font-size:12.5px;
 .tabs button{flex:1;max-width:110px;border:0;background:transparent;font-size:12px;padding:6px 4px;min-height:48px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mu);font-weight:600}
 .tabs button[aria-current=true]{background:var(--g);color:#fff}
 .tabs .ti{font-size:17px;line-height:1.1}
-dialog{border:0;border-radius:18px;padding:18px;width:min(420px,92vw);color:inherit}dialog::backdrop{background:#0006}
+dialog{border:0;border-radius:18px;padding:14px;width:min(420px,92vw);max-height:85dvh;overflow-y:auto;color:inherit}dialog::backdrop{background:#0006}
 #toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:#132a22;color:#fff;border-radius:12px;padding:8px 14px;display:flex;gap:12px;align-items:center;width:max-content;max-width:92vw;z-index:30}
 #toast[hidden]{display:none}#toast button{background:none;color:#9fe3c4;border:0}
 .bars{display:flex;gap:8px;align-items:flex-end;justify-content:center;height:90px;text-align:center;font-size:11.5px;margin-top:8px}
@@ -111,11 +111,11 @@ dialog{border:0;border-radius:18px;padding:18px;width:min(420px,92vw);color:inhe
 .m-bar{height:10px;background:#dce9e2;border-radius:999px;overflow:hidden;margin-top:6px}.m-bar i{display:block;height:100%;background:var(--g);width:0;transition:width .15s}
 .hold-btn{position:relative;overflow:hidden;width:100%;border-radius:999px;background:#0d6b47;color:#fff;border:0;font-weight:700;padding:12px;user-select:none}
 .hold-btn i{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.28);width:0;pointer-events:none}
-.twheel-wrap{position:relative;grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;height:190px;background:#f5faf7;border:1px solid #d4e6dc;border-radius:16px;padding:0 14px;overflow:hidden;user-select:none}
-.twheel-band{position:absolute;left:12px;right:12px;top:76px;height:38px;background:#e3f4eb;border-top:1.5px solid #96cfb1;border-bottom:1.5px solid #96cfb1;border-radius:10px;pointer-events:none}
-.twheel{position:relative;z-index:1;height:190px;width:64px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 28%,#000 72%,transparent)}
+.twheel-wrap{position:relative;grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:6px;height:114px;background:#f5faf7;border:1px solid #d4e6dc;border-radius:14px;padding:0 12px;overflow:hidden;user-select:none}
+.twheel-band{position:absolute;left:10px;right:10px;top:38px;height:38px;background:#e3f4eb;border-top:1.5px solid #96cfb1;border-bottom:1.5px solid #96cfb1;border-radius:10px;pointer-events:none}
+.twheel{position:relative;z-index:1;height:114px;width:62px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;-webkit-mask-image:linear-gradient(to bottom,transparent,#000 26%,#000 74%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 26%,#000 74%,transparent)}
 .twheel::-webkit-scrollbar{display:none}
-.twheel-pad{height:76px;flex:none}
+.twheel-pad{height:38px;flex:none}
 .twheel-item{height:38px;display:grid;place-items:center;scroll-snap-align:center;font-size:17px;font-weight:600;color:#7d9387;cursor:pointer;transition:transform .12s,color .12s}
 .twheel-item.on{font-size:24px;font-weight:800;color:#0d6b47}
 .twheel-sep{position:relative;z-index:1;font-size:22px;font-weight:800;color:#0d6b47;padding-bottom:2px}
@@ -489,8 +489,8 @@ window.wPressStart=b=>{clearTimeout(wPressTmr);wPressed=false;wPressTmr=setTimeo
 window.wPressEnd=()=>clearTimeout(wPressTmr);
 function editor(id,defName){
   const t=plan().find(x=>x.id===id)||{time:'08:00',name:defName||''},[hh,mm]=t.time.split(':').map(Number);
-  $('dlg').innerHTML=`<form data-f="task" data-id="${esc(id||'')}" class="grid">
-    <div class="row between full"><div><h2 style="margin:0">${id?'Edit':'Add'} activity</h2><div class="muted" style="margin-top:2px">📅 Day ${day} · ${esc(dateOf(day))}</div></div><div class="row" style="gap:4px">${id?btn('del','🗑️','icon-btn',`data-id="${esc(id)}" aria-label="Delete" style="background:#fee2e2;color:#dc2626;border-radius:10px"`):''}${btn('close','✕','icon-btn','aria-label="Close"')}</div></div>
+  $('dlg').innerHTML=`<form data-f="task" data-id="${esc(id||'')}" class="grid" style="gap:7px">
+    <div class="row between full"><div><h2 style="margin:0;font-size:15px">${id?'Edit':'Add'} activity</h2><div class="muted">📅 Day ${day} · ${esc(dateOf(day))}</div></div><div class="row" style="gap:4px">${id?btn('del','🗑️','icon-btn',`data-id="${esc(id)}" aria-label="Delete" style="background:#fee2e2;color:#dc2626;border-radius:10px"`):''}${btn('close','✕','icon-btn','aria-label="Close"')}</div></div>
     <input type="hidden" name="time" id="edTime" value="${esc(t.time)}">
     <div class="twheel-wrap">
       <div class="twheel-band"></div>
@@ -501,10 +501,10 @@ function editor(id,defName){
     </div>
     <label class="full">Activity<input name="name" required value="${esc(t.name)}"></label>
     <input type="hidden" name="notify" id="edNotify" value="${t.notify!==false?'1':'0'}">
-    <div class="tog-row full"><span>🔔 Alarm / Notification</span><button type="button" class="tog-pill${t.notify!==false?' on':''}" onclick="const i=$('edNotify'),on=i.value==='0';i.value=on?'1':'0';this.textContent=on?'On':'Off';this.classList.toggle('on',on)">${t.notify!==false?'On':'Off'}</button></div>
+    <div class="tog-row" style="padding:5px 8px;font-size:12px"><span>🔔 Alarm</span><button type="button" class="tog-pill${t.notify!==false?' on':''}" onclick="const i=$('edNotify'),on=i.value==='0';i.value=on?'1':'0';this.textContent=on?'On':'Off';this.classList.toggle('on',on)">${t.notify!==false?'On':'Off'}</button></div>
     <input type="hidden" name="applyLater" id="edLater" value="0">
-    <div class="tog-row full"><span>🔁 Apply to all later days</span><button type="button" class="tog-pill" onclick="const i=$('edLater'),on=i.value==='0';i.value=on?'1':'0';this.textContent=on?'On':'Off';this.classList.toggle('on',on)">Off</button></div>
-    <button class="primary full pill-btn">✓ Save</button>
+    <div class="tog-row" style="padding:5px 8px;font-size:12px"><span>🔁 Later days</span><button type="button" class="tog-pill" onclick="const i=$('edLater'),on=i.value==='0';i.value=on?'1':'0';this.textContent=on?'On':'Off';this.classList.toggle('on',on)">Off</button></div>
+    <button class="primary full pill-btn" style="padding:9px 16px">✓ Save</button>
   </form>`;
   $('dlg').showModal();
   initWheel(hh,mm);
