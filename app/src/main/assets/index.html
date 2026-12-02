@@ -517,7 +517,7 @@ function dayDet(k){
 function actMenu(id){
   const t=plan().find(x=>x.id===id);if(!t)return;
   const on=t.notify!==false;
-  $('dlg').innerHTML=`<div class="grid"><div class="row between full"><h2 style="margin:0">${iconOf(t.name)} ${esc(splitName(t.name)[0])}</h2>${btn('close','✕','icon-btn','aria-label="Close"')}</div><div class="muted full" style="margin-top:-4px">⏰ ${nice(t.time)}</div>${btn('edit','✏️ Edit Activity','full',`data-id="${esc(id)}" style="text-align:left;font-weight:600"`)}${btn('togNotify',`${on?'🔔 Alarm: On':'🔕 Alarm: Off'}`,'full',`data-id="${esc(id)}" style="text-align:left;font-weight:600;color:${on?'#0d6b47':'#66786f'}"`)}${btn('del','🗑️ Delete Activity','danger full',`data-id="${esc(id)}" style="text-align:left"`)}</div>`;
+  $('dlg').innerHTML=`<div class="grid"><div class="row between full"><h2 style="margin:0">${iconOf(t.name)} ${esc(splitName(t.name)[0])}</h2>${btn('close','✕','icon-btn','aria-label="Close"')}</div><div class="muted full" style="margin-top:-4px">⏰ ${nice(t.time)}</div>${btn('edit','✏️ Edit Activity','full',`data-id="${esc(id)}" style="text-align:left;font-weight:600"`)}<div class="tog-row full"><span>${on?'🔔':'🔕'} Alarm / Notification</span>${btn('togNotify',on?'On':'Off','tog-pill'+(on?' on':''),`data-id="${esc(id)}"`)}</div>${btn('del','🗑️ Delete Activity','danger full',`data-id="${esc(id)}" style="text-align:left"`)}</div>`;
   $('dlg').showModal();
 }
 function initWheel(hh,mm){
@@ -578,7 +578,7 @@ const actions={
   delStep:b=>{const id=b.dataset.id,L=log(),old=(L.steps||[]).slice();askConfirm('Delete Steps','Delete this step entry?',()=>{L.steps=old.filter(x=>x.id!==id);toast('Steps deleted',()=>L.steps=old)})},
   goMeasure:()=>{tab='progress';render();setTimeout(()=>document.querySelector('[data-f=weight]')?.scrollIntoView({behavior:'smooth',block:'center'}),60)},
   wLater:()=>{s.lastWeighSnooze=today();toast('Weigh-in reminder snoozed for 7 days')},
-  togNotify:b=>{const t=plan().find(x=>x.id===b.dataset.id);if(!t)return;t.notify=t.notify===false;$('dlg').close();toast(t.notify?'🔔 Alarm On':'🔕 Alarm Off')},
+  togNotify:b=>{const t=plan().find(x=>x.id===b.dataset.id);if(!t)return;t.notify=t.notify===false;actMenu(t.id);toast(t.notify?'🔔 Alarm On':'🔕 Alarm Off')},
   confirmYes:()=>{$('dlg').close();confirmCb?.();confirmCb=null},
   del:b=>{const id=b.dataset.id;askConfirm('Delete Activity','Are you sure you want to delete this activity?',()=>{const d=day,old=plan().slice();s.plans[d]=old.filter(t=>t.id!==id);toast('Activity deleted',()=>s.plans[d]=old)})},
   delw:b=>{const n=+b.dataset.n;askConfirm('Delete Measurement','Are you sure you want to delete this measurement?',()=>{const[w]=s.weights.splice(n,1);toast('Measurement deleted',()=>{s.weights.push(w);s.weights.sort((a,b)=>a.date.localeCompare(b.date))})})},
