@@ -41,7 +41,7 @@ input,select{width:100%;min-width:0}label{display:grid;gap:4px;font-size:12.5px;
 .two-col .card{margin:0}
 .glasses{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:5px}
 .glass{padding:2px;min-height:32px;border-radius:8px;border:1px solid #d5e2db;background:#f4f7f5;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12.5px;line-height:1;position:relative}
-.glass span{font-size:9.5px;color:var(--mu);margin-top:1px;font-weight:700}.glass .ic{filter:grayscale(1);opacity:.4}.glass.on{background:#1565c0;border-color:#0d47a1;color:#fff}.glass.on .ic{filter:none;opacity:1}.glass.on span{color:#fff}
+.glass span{font-size:9.5px;color:var(--mu);margin-top:1px;font-weight:700}.glass .ic{filter:grayscale(1);opacity:.4}.glass.on{background:#1565c0;border-color:#0d47a1;color:#fff}.glass.on .ic{filter:none;opacity:1}.glass.on span{color:#fff}.wdot{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:#16a34a}.glass.on .wdot{background:#86efac}
 .tlist{display:grid;gap:3px;font-size:12.5px}.trow{display:flex;justify-content:space-between;gap:8px;padding:2.5px 0;border-bottom:1px dashed #e6efe9}.trow:last-child{border-bottom:0}
 .badge{background:#e5f4ec;color:#0d6b47;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
 .sched-item{display:flex;align-items:center;gap:8px;padding:9px 8px;border-bottom:1px solid #edf3ef;border-radius:12px;scroll-margin-top:90px;transition:box-shadow .3s}
@@ -296,7 +296,7 @@ function isPastLocked(t,d=day){
 function todayView(){
   const a=sorted(),l=log(),n=a.filter(t=>l.done[t.id]).length,p=pct(day),now=new Date(),cur=now.getHours()*60+now.getMinutes();
   const next=day===dayNow()?(a.find(t=>!l.done[t.id]&&mins(t.time)>=cur-30)||a.find(t=>!l.done[t.id])):null;
-  const g=s.profile.water,liters=(g*0.25).toFixed(1).replace(/\.0$/,''),stepsTot=(l.steps||[]).reduce((sum,x)=>sum+x.count,0);
+  const g=s.profile.water,liters=(g*0.25).toFixed(1).replace(/\.0$/,''),stepsTot=(l.steps||[]).reduce((sum,x)=>sum+x.count,0),waterActs=a.filter(t=>isWater(t.name)||/warm water/i.test(t.name));
   const curW=+(s.weights.at(-1)?.kg??s.profile.weight),wDiff=+(curW-+s.profile.weight).toFixed(1),left=+(curW-+s.profile.target).toFixed(1),wt=windowTimer(),st=streak();
   const bkDays=Math.round((new Date(today())-new Date(s.lastBackup||s.profile.start))/864e5);
   const fTxt=`🎯 Target Weight: <b class="blink" style="color:#7ef58a">${esc(s.profile.target)} kg</b> • Current Weight: <b class="blink" style="color:#fde047">${esc(curW)} kg</b> • ${left>0?`${left} kg to go! Keep going 💪`:'Target reached! 🎉'} • No sugar, stay consistent!&emsp;&emsp;&emsp;`;
@@ -308,7 +308,7 @@ function todayView(){
     <div class="pill-box day"><small>📅 Day ${day}/${s.profile.duration}</small><b>${dateOf(day)}</b></div>
   </div>
   <div class="card overview">
-    <div class="row" style="gap:8px"><div class="ring" style="--p:${p}"><b>${p}%</b></div><div><div style="font-size:14.5px;font-weight:700">${n}/${a.length} done</div><div class="muted">🔥 ${streak()}d streak</div></div></div>
+    <div class="row" style="gap:8px"><div class="ring" style="--p:${p}"><b>${p}%</b></div><div><div style="font-size:14.5px;font-weight:700">${n}/${a.length} done</div><div class="muted">👟 ${stepsTot.toLocaleString()} steps</div></div></div>
     <div><div style="font-size:12px;font-weight:700;margin-bottom:4px">🎯 Goals</div><div class="goals">
       <div class="goal-tile"><small>Start</small><b>${esc(s.profile.weight)}kg</b></div>
       <div class="goal-tile"><small>Target</small><b>${esc(s.profile.target)}kg</b></div>
@@ -319,7 +319,7 @@ function todayView(){
   :(day===dayNow()&&n===a.length&&n?`<div class="card" style="background:#eaf7ef;border-color:#bfe3cc;padding:10px 12px;margin:8px 0;text-align:center;font-weight:700;color:#0d6b47">🎉 All activities done for today!</div>`:'')}
   <div class="two-col">
     <div class="card"><div class="row between"><h2 style="margin:0">💧 Water Intake</h2><span class="muted"><b>${l.water} / ${g}</b> (${liters} L)</span></div>
-      <div class="glasses">${Array.from({length:Math.min(20,Math.max(g,l.water))},(_,i)=>btn('water',`<span class="ic">${i<l.water?'💧':'🥛'}</span><span>${i+1}${i<l.water?' ✓':''}</span>`,'glass'+(i<l.water?' on':''),`data-n="${i+1}" aria-label="${i+1} glasses"`)).join('')}</div>
+      <div class="glasses">${Array.from({length:Math.min(20,Math.max(g,l.water))},(_,i)=>btn('water',`${i<waterActs.length?`<i class="wdot" title="${nice(waterActs[i].time)}"></i>`:''}<span class="ic">${i<l.water?'💧':'🥛'}</span><span>${i+1}${i<l.water?' ✓':''}</span>`,'glass'+(i<l.water?' on':''),`data-n="${i+1}" aria-label="${i+1} glasses"`)).join('')}</div>
     </div>
     <div class="card"><h2>📊 Today's Status</h2><div class="tlist">
       <div class="trow"><span>👟 Steps</span><b>${stepsTot.toLocaleString()}</b></div>
