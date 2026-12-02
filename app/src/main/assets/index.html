@@ -326,7 +326,7 @@ function todayView(){
       <div class="trow"><span>👟 Steps</span><b>${stepsTot.toLocaleString()}</b></div>
       <div class="trow"><span>⚖️ Weight</span><b>${curW} kg${wDiff!==0?` (${wDiff>0?'+':''}${wDiff} kg)`:''}</b></div>
       <div class="trow"><span>🎯 Target Weight</span><b>${esc(s.profile.target)} kg${left>0?` (${left} kg left)`:' 🎉'}</b></div>
-    </div><div style="font-size:12px;font-weight:700;margin-top:6px">⚡ Today's Energy</div><div class="moods">${[['💪','Strong'],['😊','Good'],['😴','Tired'],['😞','Bad'],['🍔','No Diet']].map(([ic,m])=>btn('mood',`${ic} ${m}`,'mood-btn'+(l.mood===m?' on':''),`data-m="${m}"`)).join('')}</div></div>
+    </div></div>
   </div>
   ${(l.steps&&l.steps.length)?`<div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">👟 Steps Today</h2><span class="badge">${l.steps.reduce((sum,x)=>sum+x.count,0).toLocaleString()} steps</span></div>${l.steps.map(st=>{const dt=new Date(st.at),tm=nice(clock(dt.getHours()*60+dt.getMinutes()));return `<div class="row between" style="padding:5px 0;border-bottom:1px dashed #e6efe9"><span><b>${st.count.toLocaleString()}</b> steps <span class="muted">· ${esc(fmtDate(iso(dt)))} ${esc(tm)}</span></span>${btn('delStep','✕','danger',`data-id="${esc(st.id)}" style="min-height:28px;padding:2px 8px" aria-label="Delete steps"`)}</div>`}).reverse().join('')}</div>`:''}
   <div class="card">
