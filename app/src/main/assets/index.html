@@ -548,7 +548,7 @@ const actions={
   del:b=>{const id=b.dataset.id;askConfirm('Delete Activity','Are you sure you want to delete this activity?',()=>{const d=day,old=plan().slice();s.plans[d]=old.filter(t=>t.id!==id);toast('Activity deleted',()=>s.plans[d]=old)})},
   delw:b=>{const n=+b.dataset.n;askConfirm('Delete Measurement','Are you sure you want to delete this measurement?',()=>{const[w]=s.weights.splice(n,1);toast('Measurement deleted',()=>{s.weights.push(w);s.weights.sort((a,b)=>a.date.localeCompare(b.date))})})},
   undo:()=>{undoFn?.();$('toast').hidden=true},
-  copy:()=>askConfirm('Copy Day Plan',`Copy Day ${day} activities to later unticked days?`,()=>{const old={...s.plans};let n=0;for(let i=day+1;i<=s.profile.duration;i++)if(!used(i)){s.plans[i]=plan().map(t=>({...t,id:uid()}));n++}toast(`Copied to ${n} days`,()=>s.plans=old)}),
+  copy:()=>askConfirm('Copy Day Plan',`Copy Day ${day} activities to all later days?`,()=>{const old={...s.plans};let n=0;for(let i=day+1;i<=s.profile.duration;i++){s.plans[i]=plan().map(t=>({...t,id:uid()}));n++}toast(`Copied to ${n} days`,()=>s.plans=old)}),
   remind:()=>askPin('Reminder Lock',()=>{s.remind=s.remind===false}),
   alarm:()=>askPin('Alarm Mode Lock',()=>{s.alarm=s.alarm===false}),
   flyTog:()=>s.fly=s.fly===false,
