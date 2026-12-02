@@ -174,7 +174,7 @@ const VEG=[
  meals('2 dosas + sambar'+B,'Brown rice + dal + vegetable curry + curd','1 roti + soya curry + vegetables'),
  meals('Moong dal chilla + curd'+B,'Vegetable pulao + raita + salad','2 pesarattu + curd'),
  meals('Ragi dosa + sambar'+B,'Homemade vegetable biryani (small plate) + raita','Dal soup + 1 roti + vegetables')];
-const defaults=()=>({planVer:4,missionVer:4,pin:'123456',profile:{name:'Likhitha',gender:'Female',age:24,height:165,weight:82,target:79,waist:90,targetWaist:82,start:today(),duration:30,eat:'10:00',fast:'18:00',water:10,stepsGoal:8000},plans:{},logs:{},archive:{},weights:[],mission:{noStop:false,shake:false,math:true,hold:false,nag:false,allLoud:true,pastLock:false}});
+const defaults=()=>({planVer:4,missionVer:4,pin:'123456',profile:{name:'Likhitha',gender:'Female',age:24,height:165,weight:82,target:79,waist:90,targetWaist:82,start:today(),duration:30,eat:'10:00',fast:'18:00',water:10,stepsGoal:8000},plans:{},logs:{},archive:{},weights:[],mission:{noStop:false,shake:false,math:true,hold:false,nag:false,allLoud:true,pastLock:false,stepsAlarm:true}});
 const mins=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
 const clock=n=>{n=((n%1440)+1440)%1440;return String(n/60|0).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
 const nice=t=>{const n=mins(t);return((n/60|0)%12||12)+':'+String(n%60).padStart(2,'0')+(n<720?' AM':' PM')};
@@ -238,10 +238,15 @@ function reminders(){
   const out=[],now=Date.now(),first=dayNow();
   if(s.remind!==false&&!finished()){
     for(let d=first;d<=Math.min(s.profile.duration,first+14);d++){
-      const base=dateKey(d),done=s.logs[d]?.done||{};
-      for(const t of s.plans[d]||build(d,opts())){
+      const base=dateKey(d),done=s.logs[d]?.done||{},dayTasks=s.plans[d]||build(d,opts());
+      for(const t of dayTasks){
         const at=new Date(base+'T'+t.time+':00').getTime();
         if(t.notify!==false&&at>now&&at<now+14*864e5&&!done[t.id])out.push({at,title:t.name,task:t.id,date:base,loud:!isWater(t.name)&&((s.mission?.allLoud!==false)||isLoud(t.name))});
+      }
+      if(s.mission?.stepsAlarm!==false){
+        const sg=s.profile.stepsGoal||8000,stepsDone=(s.logs[d]?.steps||[]).reduce((sum,x)=>sum+x.count,0),stepsLeft=sg-stepsDone;
+        const dnr=dayTasks.find(t=>/dinner|meal 3/i.test(t.name)),dnrTime=dnr?dnr.time:clock(mins(s.profile.fast)-30),dnrAt=new Date(base+'T'+dnrTime+':00').getTime()+9e5;
+        if(stepsLeft>0&&dnrAt>now&&dnrAt<now+14*864e5)out.push({at:dnrAt,title:`👟 Target steps not reached · Completed: ${stepsDone.toLocaleString()} · Left: ${stepsLeft.toLocaleString()}`,task:'',date:base,loud:true});
       }
     }
     out.sort((a,b)=>a.at-b.at);out.splice(399);
@@ -457,13 +462,14 @@ function settingsView(){
     <div class="row between" style="margin-top:12px"><div><div style="font-weight:700;font-size:13.5px">🛡️ Anti-Lazy Alarm Missions</div><div class="muted">Require challenges before stopping the alarm</div></div>${(()=>{const on=['noStop','shake','math','hold','nag'].some(k=>s.mission[k]);return btn('mtogAll',on?'All On':'All Off','tog-pill'+(on?' on':''))})()}</div>
     <div class="tog-list">${[
       ['allLoud','🔊 Loud Alarm for All Tasks'],
+      ['stepsAlarm','👟 Steps Goal Alarm (15m after dinner)'],
       ['pastLock','⏳ Lock Past Activities (15m grace)'],
       ['noStop','🚫 Hide Notification Stop Button'],
       ['shake','📱 Shake / Move Mission (15x)'],
       ['math','🧮 Math Challenge'],
       ['hold','👆 3-Second Hold Confirmation'],
       ['nag','🔁 Nag Mode (Re-ring every 2m)']
-    ].map(([k,lbl])=>`<div class="tog-row"><span>${lbl}</span>${btn('mtog',(k==='allLoud'?s.mission[k]!==false:s.mission[k])?'On':'Off','tog-pill'+((k==='allLoud'?s.mission[k]!==false:s.mission[k])?' on':''),`data-k="${k}"`)}</div>`).join('')}</div>
+    ].map(([k,lbl])=>{const on=(k==='allLoud'||k==='stepsAlarm')?s.mission[k]!==false:s.mission[k];return `<div class="tog-row"><span>${lbl}</span>${btn('mtog',on?'On':'Off','tog-pill'+(on?' on':''),`data-k="${k}"`)}</div>`}).join('')}</div>
     <div class="info-note">ⓘ Open the app at least once every two weeks to keep reminders working.</div>
   </div>`:''}
   <div class="card"><h2>💾 Backup &amp; Reset</h2><div class="muted" style="margin-bottom:10px">Save your data safely, restore, or reset daily plans</div>
@@ -583,7 +589,7 @@ const actions={
   flyTog:()=>s.fly=s.fly===false,
   mood:b=>{const m=b.dataset.m;log().mood=log().mood===m?'':m},
   bkLater:()=>{s.lastBackup=today();toast('Backup reminder snoozed for 7 days')},
-  mtog:b=>{const k=b.dataset.k;askPin('Mission Lock',()=>{s.mission[k]=k==='allLoud'?s.mission[k]===false:!s.mission[k]})},
+  mtog:b=>{const k=b.dataset.k;askPin('Mission Lock',()=>{s.mission[k]=(k==='allLoud'||k==='stepsAlarm')?s.mission[k]===false:!s.mission[k]})},
   mtogAll:()=>askPin('All Missions Lock',()=>{const on=!['noStop','shake','math','hold','nag'].some(k=>s.mission[k]);for(const k of ['noStop','shake','math','hold','nag'])s.mission[k]=on}),
   chgPin:()=>askPin('Verify Current Key',()=>askNewPin()),
   resetPlans:()=>askPin('Reset Daily Plans',()=>askConfirm('Reset Daily Plans','Reset all daily plans back to the default schedule?',()=>{s.plans={};delete s.maker;toast('Daily plans reset')})),
