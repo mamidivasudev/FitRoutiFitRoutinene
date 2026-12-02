@@ -319,7 +319,7 @@ function todayView(){
   :(day===dayNow()&&n===a.length&&n?`<div class="card" style="background:#eaf7ef;border-color:#bfe3cc;padding:10px 12px;margin:8px 0;text-align:center;font-weight:700;color:#0d6b47">🎉 All activities done for today!</div>`:'')}
   <div class="two-col">
     <div class="card"><div class="row between"><h2 style="margin:0">💧 Water Intake</h2><span class="muted"><b>${l.water} / ${g}</b> (${liters} L)</span></div>
-      <div class="glasses">${Array.from({length:Math.min(20,Math.max(g,l.water))},(_,i)=>btn('water',`${i<waterActs.length?`<i class="wdot" title="${nice(waterActs[i].time)}"></i>`:''}<span class="ic">${i<l.water?'💧':'🥛'}</span><span>${i+1}${i<l.water?' ✓':''}</span>${i<waterActs.length?`<small class="wtime">${nice(waterActs[i].time)}</small>`:''}`,'glass'+(i<l.water?' on':''),`data-n="${i+1}" aria-label="${i+1} glasses"`)).join('')}</div>
+      <div class="glasses">${Array.from({length:Math.min(20,Math.max(g,l.water))},(_,i)=>btn('water',`${i<waterActs.length?`<i class="wdot" title="${nice(waterActs[i].time)}"></i>`:''}<span class="ic">${i<l.water?'💧':'🥛'}</span><span>${i+1}${i<l.water?' ✓':''}</span>${i<waterActs.length?`<small class="wtime">${nice(waterActs[i].time)}</small>`:''}`,'glass'+(i<l.water?' on':''),`data-n="${i+1}" data-wid="${i<waterActs.length?esc(waterActs[i].id):''}" onpointerdown="wPressStart(this)" onpointerup="wPressEnd()" onpointercancel="wPressEnd()" oncontextmenu="return false" aria-label="${i+1} glasses"`)).join('')}</div>
     </div>
     <div class="card"><h2>📊 Today's Status</h2><div class="tlist">
       <div class="trow"><span>👟 Steps</span><b>${stepsTot.toLocaleString()}</b></div>
@@ -415,12 +415,13 @@ function progressView(){
   </div>
   <div class="card"><div class="row between" style="margin-bottom:8px"><h2 style="margin:0">📅 Day-by-Day History</h2><div class="seg">${btn('hfilt','All',histFilter==='all'?'on':'','data-f="all"')}${btn('hfilt','Missed',histFilter==='missed'?'on':'','data-f="missed"')}</div></div>
     ${(()=>{const list=[];for(let k=d;k>=1;k--){const pa=plan(k),pl=log(k),dn=pa.filter(t=>pl.done[t.id]).length,p=pct(k),sc=stepsFor(k),dk=dateKey(k),wt=s.weights.find(x=>x.date===dk),miss=pa.length-dn;if(histFilter==='missed'&&miss===0&&pl.water>=s.profile.water)continue;list.push(`<div data-a="dayDet" data-k="${k}" style="padding:8px 0;border-bottom:1px solid #edf3ef;cursor:pointer"><div class="row between"><b>Day ${k} · ${esc(fmtDate(dk))}</b><span class="badge" style="background:${p===100?'#e5f4ec':p>=50?'#fef9c3':'#fee2e2'};color:${p===100?'#0d6b47':p>=50?'#854d0e':'#b91c1c'}">${p}%</span></div><div class="row wrap muted" style="gap:10px;margin-top:4px"><span>✅ ${dn}/${pa.length}${miss?` (${miss} missed)`:''}</span><span>💧 ${pl.water}/${s.profile.water}</span><span>👟 ${sc.toLocaleString()}</span>${wt?`<span>⚖️ ${esc(wt.kg)} kg</span>`:''}</div></div>`)}return list.join('')||'<p class="muted">No missed days!</p>'})()}
+    ${btn('exportCsv','📤 Export Progress (CSV)','primary pill-btn','style="margin-top:10px"')}
   </div>
   <div class="card"><h2>🏅 Milestones &amp; BMI</h2>
     <div class="row between" style="background:#f5faf7;border:1px solid #dfece5;border-radius:12px;padding:9px 12px"><span>Body Mass Index (BMI)</span><b>${bmi} · ${bmiCat}</b></div>
     <div class="badges">${badges.map(([lbl,ok])=>`<span class="mbadge ${ok?'on':''}">${ok?'✓ ':''}${lbl}</span>`).join('')}</div>
   </div>
-  <div class="card"><h2>⚖️ Add Measurement</h2>
+  <div class="card"><h2>⚖️ Update Measurement</h2>
     <form data-f="weight" class="grid">${field('📅 Date','date','date',today(),'required')}${field('⚖️ Weight (kg)','kg','number','','required min="1" step="0.1" placeholder="e.g. 81.5"')}${field('📏 Waist (cm, optional)','waist','number','','min="1" step="0.1" placeholder="e.g. 90"')}<button class="primary pill-btn" style="align-self:end">✓ Save</button></form>
     ${s.weights.length?`<div style="margin-top:10px">${s.weights.map((w,i)=>`<div class="row between" style="padding:6px 0;border-bottom:1px solid #edf3ef"><span>${esc(fmtDate(w.date))} · <b>${esc(w.kg)} kg</b>${w.waist?' · '+esc(w.waist)+' cm':''}</span>${btn('delw','✕','danger',`data-n="${i}" aria-label="Delete measurement"`)}</div>`).reverse().join('')}</div>`:''}
   </div>
@@ -473,8 +474,11 @@ function render(){
   document.querySelector('.tabs').innerHTML=[['today','🏠','Today'],['progress','📊','Progress'],['plan','📅','Daily plan'],['settings','⚙️','Settings']].map(([k,i,n])=>btn('tab',`<span class="ti">${i}</span><span>${n}</span>`,'',`data-n="${k}" aria-current="${tab===k}"`)).join('');
   save();
 }
-function editor(id){
-  const t=plan().find(x=>x.id===id)||{time:'08:00',name:''},[hh,mm]=t.time.split(':').map(Number);
+let wPressTmr=null,wPressed=false;
+window.wPressStart=b=>{clearTimeout(wPressTmr);wPressed=false;wPressTmr=setTimeout(()=>{wPressed=true;editor(b.dataset.wid||'',b.dataset.wid?'':'Drink 1 glass water')},500)};
+window.wPressEnd=()=>clearTimeout(wPressTmr);
+function editor(id,defName){
+  const t=plan().find(x=>x.id===id)||{time:'08:00',name:defName||''},[hh,mm]=t.time.split(':').map(Number);
   $('dlg').innerHTML=`<form data-f="task" data-id="${esc(id||'')}" class="grid">
     <div class="row between full"><div><h2 style="margin:0">${id?'Edit':'Add'} activity</h2><div class="muted" style="margin-top:2px">📅 Day ${day} · ${esc(dateOf(day))}</div></div><div class="row" style="gap:4px">${id?btn('del','🗑️','icon-btn',`data-id="${esc(id)}" aria-label="Delete" style="background:#fee2e2;color:#dc2626;border-radius:10px"`):''}${btn('close','✕','icon-btn','aria-label="Close"')}</div></div>
     <input type="hidden" name="time" id="edTime" value="${esc(t.time)}">
@@ -581,9 +585,10 @@ const actions={
   test:()=>{app.test();toast('Reminder coming in about 10 seconds')},
   perm:()=>app.settings(),
   backup:()=>{s.lastBackup=today();save();const data=JSON.stringify({...s,pin:undefined},null,2);if(app)return app.exportBackup(data);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='fitroutine-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
+  exportCsv:()=>{const q=v=>`"${String(v??'').replace(/"/g,'""')}"`,rows=[['Day','Date','Completion %','Tasks Done','Total Tasks','Missed Activities','Water','Water Goal','Steps','Weight (kg)','Waist (cm)'].map(q).join(',')];for(let k=1;k<=dayNow();k++){const pa=plan(k),pl=log(k),dn=pa.filter(t=>pl.done[t.id]).length,dk=dateKey(k),sc=(pl.steps||[]).reduce((sum,x)=>sum+x.count,0),wt=s.weights.find(x=>x.date===dk),miss=pa.filter(t=>!pl.done[t.id]).map(t=>nice(t.time)+' '+splitName(t.name)[0]).join('; ');rows.push([k,fmtDate(dk),pct(k)+'%',dn,pa.length,miss,pl.water,s.profile.water,sc,wt?wt.kg:'',wt?wt.waist||'':''].map(q).join(','))}const csv=rows.join('\n');if(app?.exportCsv)return app.exportCsv(csv);const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='fitroutine-progress.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
   import:()=>$('file').click()
 };
-document.addEventListener('click',e=>{if(Date.now()-spClosedAt<350)return;const b=e.target.closest('[data-a]');if(b){actions[b.dataset.a](b);render()}});
+document.addEventListener('click',e=>{if(wPressed){wPressed=false;return}if(Date.now()-spClosedAt<350)return;const b=e.target.closest('[data-a]');if(b){actions[b.dataset.a](b);render()}});
 document.addEventListener('change',async e=>{
   const c=e.target.dataset.c;
   if(c==='dayDate'&&e.target.value){const d=Math.round((new Date(e.target.value+'T12:00')-new Date(s.profile.start+'T12:00'))/864e5)+1;if(d>=1&&d<=s.profile.duration){day=d;render()}}
@@ -618,8 +623,9 @@ function openMission(title,taskId,waterN){
   if(!taskId&&!waterN&&!m.noStop&&!m.shake&&!m.math&&!m.hold){app?.stopAlarm?.();return}
   if(mState&&mState.open&&(taskId||waterN||!(mState.taskId||mState.waterN)))return;
   $('splash')?.remove();
-  const a=12+Math.floor(Math.random()*25),b=11+Math.floor(Math.random()*25);
-  mState={open:true,title:title||'FitRoutine Alarm',taskId:taskId||'',waterN:waterN||0,shakes:0,shakeNeed:15,a,b,ans:a+b,mathOk:!m.math,holdOk:!m.hold};
+  const op=Math.floor(Math.random()*3),R=n=>1+Math.floor(Math.random()*n);
+  let q,ans;if(op===0){const x=R(20),y=R(10);q=`${x} × ${y}`;ans=x*y}else if(op===1){const x=R(99),y=R(99),a=Math.max(x,y),b=Math.min(x,y);q=`${a} − ${b}`;ans=a-b}else{const a=R(99),b=R(99);q=`${a} + ${b}`;ans=a+b}
+  mState={open:true,title:title||'FitRoutine Alarm',taskId:taskId||'',waterN:waterN||0,shakes:0,shakeNeed:15,q,ans,mathOk:!m.math,holdOk:!m.hold};
   if(!taskId&&!waterN){try{mState.alarm=JSON.parse(app?.getAlarmInfo?.()||'null')}catch{}}
   if(m.shake){if(app?.canShake&&!app.canShake())mState.shakes=mState.shakeNeed;else app?.startShake?.()}
   renderMission();
@@ -633,7 +639,7 @@ function renderMission(){
     <div class="row between"><div style="font-size:12px;font-weight:700;color:#0d6b47">${mState.waterN?'💧 LOG WATER':mState.taskId?'✅ COMPLETE ACTIVITY':'⏰ ALARM RINGING'}</div>${isTask?`<button type="button" class="icon-btn" onclick="cancelMission()" aria-label="Cancel">✕</button>`:''}</div>
     <h2 style="margin:4px 0 10px">${esc(mState.title)}</h2>
     ${m.shake?`<div id="shakeStep" class="m-step ${shakeOk?'ok':''}"><b>Shake / Move your phone (<span id="shakeN">${Math.min(mState.shakes,mState.shakeNeed)}</span> / ${mState.shakeNeed})</b><div class="m-bar"><i style="width:${Math.min(100,mState.shakes/mState.shakeNeed*100)}%"></i></div></div>`:''}
-    ${m.math?`<div class="m-step ${mState.mathOk?'ok':''}"><b>Solve: ${mState.a} + ${mState.b} = ?</b>${mState.mathOk?' <span style="color:#0d6b47">✓ Solved</span>':`<div class="row" style="margin-top:6px"><input id="mAns" type="number" inputmode="numeric" placeholder="Answer"><button type="button" class="primary" onclick="checkMath()">Check</button></div>`}</div>`:''}
+    ${m.math?`<div class="m-step ${mState.mathOk?'ok':''}"><b>Solve: ${mState.q} = ?</b>${mState.mathOk?' <span style="color:#0d6b47">✓ Solved</span>':`<div class="row" style="margin-top:6px"><input id="mAns" type="number" inputmode="numeric" placeholder="Answer"><button type="button" class="primary" onclick="checkMath()">Check</button></div>`}</div>`:''}
     ${m.hold?`<div class="m-step ${mState.holdOk?'ok':''}"><b>${mState.holdOk?'✓ Confirmed!':'Hold button for 3 seconds to confirm'}</b>${mState.holdOk?'':`<button type="button" class="hold-btn" style="margin-top:8px" onpointerdown="startHold()" onpointerup="endHold()" onpointercancel="endHold()" onpointerleave="endHold()"><i id="hBar" style="width:${holdPct}%"></i><span>Hold "I Did It" (3s)</span></button>`}</div>`:''}
     <button type="button" id="mDone" class="primary pill-btn" style="margin-top:10px;opacity:${ready?1:.45}" ${ready?'':'disabled'} onclick="finishMission()">${ready?(mState.waterN?'✓ Save Water':mState.taskId?'✓ Mark Activity Done':'✓ Stop Alarm & Mark Done'):'Complete challenge above'}</button>
   </div>`;

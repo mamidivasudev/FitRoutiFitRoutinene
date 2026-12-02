@@ -258,5 +258,13 @@ public class MainActivity extends Activity implements SensorEventListener {
                     .setType("application/json").putExtra(Intent.EXTRA_TITLE, "fitroutine-backup.json");
             startActivityForResult(i, SAVE);
         }
+
+        @JavascriptInterface
+        public void exportCsv(String csv) {
+            backup = csv;
+            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("text/csv").putExtra(Intent.EXTRA_TITLE, "fitroutine-progress.csv");
+            startActivityForResult(i, SAVE);
+        }
     }
 }
