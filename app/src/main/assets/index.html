@@ -420,7 +420,7 @@ function progressView(){
     ${chart()}
     <div class="bars${days.length>7?' scroll':''}">${days.map(k=>{const p=pct(k);return `<div>${p}%<span style="height:${p*.7}%;${p?'':'background:#d5e2db'}"></span>Day ${k}${moodIc(s.logs[k]?.mood)?`<div style="font-size:12px">${moodIc(s.logs[k].mood)}</div>`:''}</div>`}).join('')}</div>
   </div>
-  <div class="card"><div class="row between" style="margin-bottom:8px"><h2 style="margin:0;font-size:14.5px">👟 Last ${span} Days Steps</h2><span class="badge">Total: ${totalSteps.toLocaleString()}</span></div>
+  <div class="card"><div class="row between" style="margin-bottom:8px;gap:4px;flex-wrap:nowrap"><h2 style="margin:0;font-size:13px;white-space:nowrap">👟 Steps (${span}d)</h2><div class="row" style="gap:4px;flex-wrap:nowrap;flex:none"><div class="seg" style="padding:2px">${btn('prange','7d',progRange===7?'on':'','data-r="7" style="min-height:26px;padding:2px 7px;font-size:11px"')}${btn('prange','30d',progRange===30?'on':'','data-r="30" style="min-height:26px;padding:2px 7px;font-size:11px"')}</div><span class="badge" style="font-size:11px;padding:3px 8px">Total: ${totalSteps.toLocaleString()}</span></div></div>
     <div class="bars${days.length>7?' scroll':''}">${days.map(k=>{const sc=stepsFor(k),h=sc?Math.max(8,Math.round(sc/maxSteps*70)):0;return `<div>${sc?sc.toLocaleString():0}<span style="height:${h}%;background:${sc?'#1d9466':'#d5e2db'}"></span>Day ${k}</div>`}).join('')}</div>
   </div>
   <div class="card"><div class="row between" style="margin-bottom:8px"><h2 style="margin:0">📅 Day-by-Day History</h2><div class="seg">${btn('hfilt','All',histFilter==='all'?'on':'','data-f="all"')}${btn('hfilt','Missed',histFilter==='missed'?'on':'','data-f="missed"')}</div></div>
