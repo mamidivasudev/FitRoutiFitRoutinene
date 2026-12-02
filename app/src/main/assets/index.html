@@ -561,11 +561,11 @@ function askConfirm(title,msg,cb){
 }
 function askPin(title,cb){
   pinCb=cb;
-  $('dlg').innerHTML=`<form data-f="pin" class="grid"><h2 class="full">🔐 ${esc(title)}</h2><label class="full">Enter Security Key<input name="pin" type="password" inputmode="numeric" required autofocus placeholder="••••••"></label><div id="pinErr" class="full" style="color:#b91c1c;font-size:12.5px;font-weight:700" hidden>Wrong security key. Try again.</div>${btn('close','Cancel')}<button class="primary">Unlock</button></form>`;
+  $('dlg').innerHTML=`<form data-f="pin" class="grid"><h2 class="full">🔐 ${esc(title)}</h2><label class="full">Enter Security Key<div class="row" style="gap:6px"><input name="pin" id="pinIn" type="password" inputmode="numeric" required autofocus><button type="button" class="icon-btn" style="flex:none;width:40px;height:40px;border:1px solid #cddbd3;border-radius:11px" onclick="const i=$('pinIn');i.type=i.type==='password'?'text':'password'" aria-label="Show key">👁️</button></div></label><div id="pinErr" class="full" style="color:#b91c1c;font-size:12.5px;font-weight:700" hidden>Wrong security key. Try again.</div>${btn('close','Cancel')}<button class="primary">Unlock</button></form>`;
   if(!$('dlg').open)$('dlg').showModal();
 }
 function askNewPin(){
-  $('dlg').innerHTML=`<form data-f="newpin" class="grid"><h2 class="full">🔐 New Security Key</h2><label class="full">New Security Key (4+ digits)<input name="pin" type="password" inputmode="numeric" minlength="4" required autofocus placeholder="Enter new key"></label>${btn('close','Cancel')}<button class="primary">Save Key</button></form>`;
+  $('dlg').innerHTML=`<form data-f="newpin" class="grid"><h2 class="full">🔐 New Security Key</h2><label class="full">New Security Key (4+ digits)<div class="row" style="gap:6px"><input name="pin" id="newPinIn" type="password" inputmode="numeric" minlength="4" required autofocus><button type="button" class="icon-btn" style="flex:none;width:40px;height:40px;border:1px solid #cddbd3;border-radius:11px" onclick="const i=$('newPinIn');i.type=i.type==='password'?'text':'password'" aria-label="Show key">👁️</button></div></label>${btn('close','Cancel')}<button class="primary">Save Key</button></form>`;
   $('dlg').showModal();
 }
 const actions={
