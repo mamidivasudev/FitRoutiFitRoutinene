@@ -63,7 +63,7 @@ input,select{width:100%;min-width:0}label{display:grid;gap:4px;font-size:12.5px;
 .daybar button{width:40px;height:40px;min-height:40px;padding:0;border-radius:12px;background:#fff;border:1px solid var(--bd);font-size:18px;font-weight:700;flex:none}
 .daybar .day-sel{flex:1;min-width:0;position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;height:40px;background:#fff;border:1px solid var(--bd);border-radius:12px;padding:0 12px;font-weight:700;font-size:13.5px}
 .daybar .day-sel span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.daybar select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.daybar input[type=date]{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .pill-btn{border-radius:999px;padding:11px 18px;width:100%}
 .tabs{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--bd);display:flex;justify-content:space-around;padding:6px 8px calc(8px + env(safe-area-inset-bottom));z-index:20;box-shadow:0 -4px 16px rgba(0,0,0,.05)}
 .tabs button{flex:1;max-width:110px;border:0;background:transparent;font-size:12px;padding:6px 4px;min-height:48px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--mu);font-weight:600}
@@ -281,7 +281,7 @@ function splitName(name){
   const idx=String(name).indexOf(': ');
   return idx>0?[name.slice(0,idx),name.slice(idx+2)]:[name,''];
 }
-function dayBar(){return `<div class="daybar">${btn('prev','‹','','aria-label="Previous day"')}<div class="day-sel"><span>📅 Day ${day} · ${dateOf(day)}${dateKey(day)===today()?' (today)':''}</span><span>⌄</span><select data-c="day" aria-label="Day">${Array.from({length:s.profile.duration},(_,i)=>`<option value="${i+1}" ${i+1===day?'selected':''}>Day ${i+1} · ${dateOf(i+1)}${dateKey(i+1)===today()?' (today)':''}</option>`).join('')}</select></div>${btn('next','›','','aria-label="Next day"')}</div>`}
+function dayBar(){return `<div class="daybar">${btn('prev','‹','','aria-label="Previous day"')}<div class="day-sel"><span>📅 Day ${day} · ${dateOf(day)}${dateKey(day)===today()?' (today)':''}</span><span>📅</span><input type="date" data-c="dayDate" aria-label="Select date" value="${esc(dateKey(day))}" min="${esc(s.profile.start)}" max="${esc(dateKey(s.profile.duration))}"></div>${btn('next','›','','aria-label="Next day"')}</div>`}
 function windowTimer(){
   const now=new Date(),cur=now.getHours()*3600+now.getMinutes()*60+now.getSeconds(),em=mins(s.profile.eat)*60,fm=mins(s.profile.fast)*60;
   const eating=cur>=em&&cur<fm,left=eating?fm-cur:(cur<em?em-cur:86400-cur+em);
@@ -572,7 +572,7 @@ const actions={
 document.addEventListener('click',e=>{if(Date.now()-spClosedAt<350)return;const b=e.target.closest('[data-a]');if(b){actions[b.dataset.a](b);render()}});
 document.addEventListener('change',async e=>{
   const c=e.target.dataset.c;
-  if(c==='day'){day=+e.target.value;render()}
+  if(c==='dayDate'&&e.target.value){const d=Math.round((new Date(e.target.value+'T12:00')-new Date(s.profile.start+'T12:00'))/864e5)+1;if(d>=1&&d<=s.profile.duration){day=d;render()}}
   if(c==='file'){try{const x=JSON.parse(await e.target.files[0].text());if(!x.profile||!x.plans||!x.logs||!Array.isArray(x.weights))throw 0;if(confirm('Replace current data with this backup?')){s=normalize({...x,pin:s.pin});day=dayNow();tab='today';render()}}catch{toast('That is not a valid backup file')}e.target.value=''}
 });
 document.addEventListener('submit',e=>{
