@@ -174,7 +174,7 @@ const VEG=[
  meals('2 dosas + sambar'+B,'Brown rice + dal + vegetable curry + curd','1 roti + soya curry + vegetables'),
  meals('Moong dal chilla + curd'+B,'Vegetable pulao + raita + salad','2 pesarattu + curd'),
  meals('Ragi dosa + sambar'+B,'Homemade vegetable biryani (small plate) + raita','Dal soup + 1 roti + vegetables')];
-const defaults=()=>({planVer:4,missionVer:3,pin:'123456',profile:{name:'Likhitha',gender:'Female',age:24,height:165,weight:82,target:79,waist:90,targetWaist:82,start:today(),duration:30,eat:'10:00',fast:'18:00',water:10},plans:{},logs:{},archive:{},weights:[],mission:{noStop:true,shake:false,math:true,hold:false,nag:false,allLoud:true,pastLock:false}});
+const defaults=()=>({planVer:4,missionVer:4,pin:'123456',profile:{name:'Likhitha',gender:'Female',age:24,height:165,weight:82,target:79,waist:90,targetWaist:82,start:today(),duration:30,eat:'10:00',fast:'18:00',water:10},plans:{},logs:{},archive:{},weights:[],mission:{noStop:false,shake:false,math:true,hold:false,nag:false,allLoud:true,pastLock:false}});
 const mins=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
 const clock=n=>{n=((n%1440)+1440)%1440;return String(n/60|0).padStart(2,'0')+':'+String(n%60).padStart(2,'0')};
 const nice=t=>{const n=mins(t);return((n/60|0)%12||12)+':'+String(n%60).padStart(2,'0')+(n<720?' AM':' PM')};
@@ -202,8 +202,8 @@ function normalize(x){
   for(const [k,v] of Object.entries(obj(x.plans)))plans[k]=tasks(v);
   for(const [k,v] of Object.entries(obj(x.logs)))logs[k]={done:obj(v?.done),water:Number(v?.water)||0,mood:v?.mood?String(v.mood):'',steps:Array.isArray(v?.steps)?v.steps.filter(x=>x&&+x.count>0).map(x=>({id:String(x.id||uid()),count:+x.count,at:Number(x.at)||Date.now()})):[]};
   const mission=Object.assign({},base.mission,obj(x.mission));
-  if(x.missionVer!==3)mission.noStop=true;
-  return Object.assign(x,{profile:p,plans,logs,archive:obj(x.archive),weights:(Array.isArray(x.weights)?x.weights:[]).filter(w=>w&&w.date&&w.kg),mission,missionVer:3,planVer:4,pin:String(x.pin||base.pin),lastBackup:/^\d{4}-\d\d-\d\d$/.test(x.lastBackup)?x.lastBackup:p.start});
+  if(x.missionVer!==4)mission.noStop=false;
+  return Object.assign(x,{profile:p,plans,logs,archive:obj(x.archive),weights:(Array.isArray(x.weights)?x.weights:[]).filter(w=>w&&w.date&&w.kg),mission,missionVer:4,planVer:4,pin:String(x.pin||base.pin),lastBackup:/^\d{4}-\d\d-\d\d$/.test(x.lastBackup)?x.lastBackup:p.start});
 }
 let s;try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
 s=s&&s.profile?normalize(s):defaults();
@@ -239,7 +239,7 @@ function reminders(){
       const base=dateKey(d),done=s.logs[d]?.done||{};
       for(const t of s.plans[d]||build(d,opts())){
         const at=new Date(base+'T'+t.time+':00').getTime();
-        if(t.notify!==false&&at>now&&at<now+14*864e5&&!done[t.id])out.push({at,title:t.name,task:t.id,date:base,loud:(s.mission?.allLoud!==false)||isLoud(t.name)});
+        if(t.notify!==false&&at>now&&at<now+14*864e5&&!done[t.id])out.push({at,title:t.name,task:t.id,date:base,loud:!isWater(t.name)&&((s.mission?.allLoud!==false)||isLoud(t.name))});
       }
     }
     out.sort((a,b)=>a.at-b.at);out.splice(399);
@@ -308,7 +308,7 @@ function todayView(){
     <div class="pill-box day"><small>📅 Day ${day}/${s.profile.duration}</small><b>${dateOf(day)}</b></div>
   </div>
   <div class="card overview">
-    <div class="row" style="gap:8px"><div class="ring" style="--p:${p}"><b>${p}%</b></div><div><div style="font-size:14.5px;font-weight:700">${n}/${a.length} done</div><div class="muted">👟 ${stepsTot.toLocaleString()} steps</div></div></div>
+    <div class="row" style="gap:8px"><div class="ring" style="--p:${p}"><b>${p}%</b></div><div><div style="font-size:14.5px;font-weight:700">${n}/${a.length} done</div><div style="font-size:13px;font-weight:700;color:var(--tx);margin-top:2px">👟 ${stepsTot.toLocaleString()} steps</div></div></div>
     <div><div style="font-size:12px;font-weight:700;margin-bottom:4px">🎯 Goals</div><div class="goals">
       <div class="goal-tile"><small>Start</small><b>${esc(s.profile.weight)}kg</b></div>
       <div class="goal-tile"><small>Target</small><b>${esc(s.profile.target)}kg</b></div>
