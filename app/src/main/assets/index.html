@@ -483,7 +483,6 @@ function editor(id){
     <input type="hidden" name="applyLater" id="edLater" value="0">
     <div class="tog-row full"><span>🔁 Apply to all later days</span><button type="button" class="tog-pill" onclick="const i=$('edLater'),on=i.value==='0';i.value=on?'1':'0';this.textContent=on?'On':'Off';this.classList.toggle('on',on)">Off</button></div>
     <button class="primary full pill-btn">✓ Save</button>
-    <div class="tog-row" style="margin-top:10px"><span>🎯 Target Weight Flying Banner</span>${btn('flyTog',s.fly!==false?'On':'Off','tog-pill'+(s.fly!==false?' on':''))}</div>
   </form>`;
   $('dlg').showModal();
   initWheel(hh,mm);
