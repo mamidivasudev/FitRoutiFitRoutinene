@@ -200,7 +200,7 @@ function normalize(x){
   const tasks=list=>(Array.isArray(list)?list:[]).filter(t=>t&&/^\d\d:\d\d$/.test(t.time)&&t.name).map(t=>({id:String(t.id||uid()),time:t.time,name:String(t.name),...(t.notify===false?{notify:false}:{})}));
   const plans={},logs={};
   for(const [k,v] of Object.entries(obj(x.plans)))plans[k]=tasks(v);
-  for(const [k,v] of Object.entries(obj(x.logs)))logs[k]={done:obj(v?.done),water:Number(v?.water)||0,mood:v?.mood?String(v.mood):''};
+  for(const [k,v] of Object.entries(obj(x.logs)))logs[k]={done:obj(v?.done),water:Number(v?.water)||0,mood:v?.mood?String(v.mood):'',steps:Array.isArray(v?.steps)?v.steps.filter(x=>x&&+x.count>0).map(x=>({id:String(x.id||uid()),count:+x.count,at:Number(x.at)||Date.now()})):[]};
   const mission=Object.assign({},base.mission,obj(x.mission));
   if(x.missionVer!==3)mission.noStop=true;
   return Object.assign(x,{profile:p,plans,logs,archive:obj(x.archive),weights:(Array.isArray(x.weights)?x.weights:[]).filter(w=>w&&w.date&&w.kg),mission,missionVer:3,planVer:4,pin:String(x.pin||base.pin),lastBackup:/^\d{4}-\d\d-\d\d$/.test(x.lastBackup)?x.lastBackup:p.start});
@@ -223,7 +223,7 @@ function reschedulePeriod(start,duration){
 day=dayNow();
 const opts=()=>Object.assign({wake:'05:30',sleep:'21:30',walk:0,food:'mixed',eat:s.profile.eat,fast:s.profile.fast},s.maker);
 const plan=(d=day)=>s.plans[d]||(s.plans[d]=build(d,opts()));
-const log=(d=day)=>s.logs[d]||(s.logs[d]={done:{},water:0});
+const log=(d=day)=>s.logs[d]||(s.logs[d]={done:{},water:0,steps:[]});
 const sorted=()=>plan().slice().sort((a,b)=>a.time.localeCompare(b.time));
 const used=d=>Object.values(s.logs[d]?.done||{}).some(Boolean);
 function pct(d){const a=s.plans[d],l=s.logs[d];return a?.length&&l?Math.round(a.filter(t=>l.done[t.id]).length/a.length*100):0}
@@ -329,8 +329,9 @@ function todayView(){
       <div class="trow"><span>😴 Sleep</span><b>${times(/^sleep/i)}</b></div>
     </div><div style="font-size:12px;font-weight:700;margin-top:6px">⚡ Today's Energy</div><div class="moods">${[['💪','Strong'],['😊','Good'],['😴','Tired'],['😞','Bad'],['🍔','No Diet']].map(([ic,m])=>btn('mood',`${ic} ${m}`,'mood-btn'+(l.mood===m?' on':''),`data-m="${m}"`)).join('')}</div></div>
   </div>
+  ${(l.steps&&l.steps.length)?`<div class="card"><div class="row between" style="margin-bottom:6px"><h2 style="margin:0">👟 Steps Today</h2><span class="badge">${l.steps.reduce((sum,x)=>sum+x.count,0).toLocaleString()} steps</span></div>${l.steps.map(st=>{const dt=new Date(st.at),tm=nice(clock(dt.getHours()*60+dt.getMinutes()));return `<div class="row between" style="padding:5px 0;border-bottom:1px dashed #e6efe9"><span><b>${st.count.toLocaleString()}</b> steps <span class="muted">· ${esc(fmtDate(iso(dt)))} ${esc(tm)}</span></span>${btn('delStep','✕','danger',`data-id="${esc(st.id)}" style="min-height:28px;padding:2px 8px" aria-label="Delete steps"`)}</div>`}).reverse().join('')}</div>`:''}
   <div class="card">
-    <div class="row between" style="margin-bottom:8px"><h2 style="margin:0">📅 Today's Schedule (${a.length})</h2><div class="row"><span class="badge">${p}% Complete</span>${btn('add','+ Add','primary','style="min-height:30px;padding:4px 12px;font-size:12.5px;border-radius:999px"')}</div></div>
+    <div class="row between" style="margin-bottom:8px"><h2 style="margin:0">📅 Today's Schedule (${a.length})</h2><div class="row" style="gap:6px">${btn('addSteps','👟 + Add Steps','','style="min-height:30px;padding:4px 10px;font-size:12px;border-radius:999px;background:#e8f6ee;color:#0d6b47;border:1px solid #b8dec8;font-weight:700"')}${btn('add','+ Add','primary','style="min-height:30px;padding:4px 12px;font-size:12.5px;border-radius:999px"')}</div></div>
     ${a.map(t=>{const[title,desc]=splitName(t.name),lk=!l.done[t.id]&&isPastLocked(t);return `<div id="act-${esc(t.id)}" class="sched-item ${l.done[t.id]?'done':''} ${t===next?'next':''}">
       <span class="tpill">${nice(t.time)}</span>
       <span class="emo">${iconOf(t.name)}</span>
@@ -515,6 +516,11 @@ function initWheel(hh,mm){
   sync();
 }
 let pinCb=null,confirmCb=null;
+function askSteps(){
+  const now=new Date(),tStr=nice(clock(now.getHours()*60+now.getMinutes())),dStr=fmtDate(iso(now));
+  $('dlg').innerHTML=`<form data-f="steps" class="grid"><div class="row between full"><h2 style="margin:0">👟 Add Steps · Day ${day}</h2>${btn('close','✕','icon-btn','aria-label="Close"')}</div><div class="muted full">🕒 ${esc(dStr)} · ${esc(tStr)} (auto-saved)</div><label class="full">Steps Count<input name="count" type="number" min="1" max="200000" required autofocus placeholder="e.g. 3500"></label><button class="primary full pill-btn">✓ Save Steps</button></form>`;
+  $('dlg').showModal();
+}
 function askConfirm(title,msg,cb){
   confirmCb=cb;
   $('dlg').innerHTML=`<div class="grid"><h2 class="full">❓ ${esc(title)}</h2><p class="full muted" style="margin:0">${esc(msg)}</p>${btn('close','No')}<button type="button" class="primary" data-a="confirmYes">Yes</button></div>`;
@@ -535,7 +541,8 @@ const actions={
   prev:()=>day=Math.max(1,day-1),next:()=>day=Math.min(s.profile.duration,day+1),
   tick:b=>{const id=b.dataset.id,d=log().done,m=s.mission||{},t=plan().find(x=>x.id===id);if(!d[id]&&t&&isPastLocked(t))return toast('🔒 Past activity locked (time passed)');if(!d[id]&&(m.shake||m.math||m.hold)){openMission(t?.name||'Complete Activity',id);return}d[id]=!d[id]},
   water:b=>{const n=+b.dataset.n,cur=log().water,m=s.mission||{};if(n>cur&&(m.shake||m.math||m.hold)){openMission(`💧 Water Intake (${n} / ${s.profile.water} glasses)`,'',n);return}log().water=cur===n?n-1:n},
-  edit:b=>editor(b.dataset.id),add:()=>editor(),actMenu:b=>actMenu(b.dataset.id),close:()=>$('dlg').close(),
+  edit:b=>editor(b.dataset.id),add:()=>editor(),addSteps:()=>askSteps(),actMenu:b=>actMenu(b.dataset.id),close:()=>$('dlg').close(),
+  delStep:b=>{const id=b.dataset.id,L=log(),old=(L.steps||[]).slice();askConfirm('Delete Steps','Delete this step entry?',()=>{L.steps=old.filter(x=>x.id!==id);toast('Steps deleted',()=>L.steps=old)})},
   togNotify:b=>{const t=plan().find(x=>x.id===b.dataset.id);if(!t)return;t.notify=t.notify===false;$('dlg').close();toast(t.notify?'🔔 Alarm On':'🔕 Alarm Off')},
   confirmYes:()=>{$('dlg').close();confirmCb?.();confirmCb=null},
   del:b=>{const id=b.dataset.id;askConfirm('Delete Activity','Are you sure you want to delete this activity?',()=>{const d=day,old=plan().slice();s.plans[d]=old.filter(t=>t.id!==id);toast('Activity deleted',()=>s.plans[d]=old)})},
@@ -570,6 +577,7 @@ document.addEventListener('submit',e=>{
   e.preventDefault();const form=e.target,f=Object.fromEntries(new FormData(form));
   if(form.dataset.f==='pin'){if(f.pin===(s.pin||'123456')){$('dlg').close();pinCb?.();pinCb=null;render()}else{const e=$('pinErr');if(e)e.hidden=false;form.pin.value='';form.pin.focus()}return}
   if(form.dataset.f==='newpin'){s.pin=f.pin.trim();$('dlg').close();toast('Security key updated');render();return}
+  if(form.dataset.f==='steps'){const count=Math.floor(+f.count);if(!(count>0))return;const L=log();if(!Array.isArray(L.steps))L.steps=[];L.steps.push({id:uid(),count,at:Date.now()});$('dlg').close();toast('👟 '+count.toLocaleString()+' steps saved');render();return}
   if(form.dataset.f==='task'){const id=form.dataset.id,item={time:f.time,name:f.name,notify:f.notify!=='0'};askConfirm(id?'Update Activity':'Add Activity',id?'Save changes to this activity?':'Add this new activity?',()=>{const t=plan().find(x=>x.id===id);if(t)Object.assign(t,item);else plan().push({id:uid(),...item});toast('Saved')});return}
   if(form.dataset.f==='weight'){askConfirm('Save Measurement',`Save ${f.kg} kg on ${fmtDate(f.date)}?`,()=>{s.weights.push(f);s.weights.sort((a,b)=>a.date.localeCompare(b.date));toast('Measurement saved')});return}
   if(form.dataset.f==='profile'){askConfirm('Save Profile','Update your profile and goals?',()=>{for(const k of ['age','height','weight','target','waist','targetWaist','duration','water'])f[k]=f[k]?Number(f[k]):'';f.duration=Math.floor(f.duration);f.water=Math.floor(f.water);const{start,duration,...rest}=f;Object.assign(s.profile,rest);reschedulePeriod(start||s.profile.start,Math.min(365,Math.max(1,duration||30)));day=dayNow();editProf=false;toast('Profile saved')});return}
