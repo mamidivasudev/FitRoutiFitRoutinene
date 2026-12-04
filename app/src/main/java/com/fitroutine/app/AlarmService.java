@@ -40,13 +40,23 @@ public class AlarmService extends Service {
     private ToneGenerator toneGen;
     private Vibrator vibrator;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final java.util.ArrayDeque<AlarmItem> queue = new java.util.ArrayDeque<>();
     private final Runnable autoStop = () -> {
         if (ringing && getSharedPreferences("reminders", MODE_PRIVATE).getBoolean("nag", false)) {
             Reminders.set(this, Reminders.NAG_ID, System.currentTimeMillis() + 120_000L, currentTitle,
                     currentTask, currentDate, true);
         }
-        stopAlarm();
+        startNextOrStop();
     };
+
+    private static final class AlarmItem {
+        final String title, task, date;
+        AlarmItem(String title, String task, String date) {
+            this.title = title;
+            this.task = task;
+            this.date = date;
+        }
+    }
     private final Runnable beepLoop = new Runnable() {
         @Override
         public void run() {
@@ -85,17 +95,39 @@ public class AlarmService extends Service {
         String action = intent != null ? intent.getAction() : ACTION_START;
         if (ACTION_STOP.equals(action)) {
             Reminders.cancelOne(this, Reminders.NAG_ID);
-            stopAlarm();
+            startNextOrStop();
             return START_NOT_STICKY;
         }
 
         String title = intent != null ? intent.getStringExtra("title") : null;
         if (title == null || title.isEmpty()) title = "Time for your routine";
-        currentTitle = title;
         String task = intent != null ? intent.getStringExtra("task") : null;
         String date = intent != null ? intent.getStringExtra("date") : null;
-        currentTask = task == null ? "" : task;
-        currentDate = date == null ? "" : date;
+        String safeTask = task == null ? "" : task;
+        String safeDate = date == null ? "" : date;
+
+        if (ringing) {
+            if (!(title.equals(currentTitle) && safeTask.equals(currentTask) && safeDate.equals(currentDate))) {
+                boolean dup = false;
+                for (AlarmItem item : queue) {
+                    if (title.equals(item.title) && safeTask.equals(item.task) && safeDate.equals(item.date)) {
+                        dup = true;
+                        break;
+                    }
+                }
+                if (!dup) queue.addLast(new AlarmItem(title, safeTask, safeDate));
+            }
+            return START_NOT_STICKY;
+        }
+
+        startAlarm(title, safeTask, safeDate);
+        return START_NOT_STICKY;
+    }
+
+    private void startAlarm(String title, String task, String date) {
+        currentTitle = title;
+        currentTask = task;
+        currentDate = date;
 
         createAlarmChannel();
         Notification notif = buildNotification(title);
@@ -111,7 +143,15 @@ public class AlarmService extends Service {
 
         handler.removeCallbacks(autoStop);
         handler.postDelayed(autoStop, AUTO_STOP_MS);
-        return START_NOT_STICKY;
+    }
+
+    private void startNextOrStop() {
+        AlarmItem next = queue.pollFirst();
+        if (next != null) {
+            startAlarm(next.title, next.task, next.date);
+        } else {
+            stopAlarm();
+        }
     }
 
     private void createAlarmChannel() {
@@ -265,6 +305,7 @@ public class AlarmService extends Service {
     @Override
     public void onDestroy() {
         ringing = false;
+        queue.clear();
         handler.removeCallbacks(autoStop);
         stopPlayback();
         if (vibrator != null) {

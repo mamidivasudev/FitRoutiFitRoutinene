@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -29,9 +30,11 @@ public class MainActivity extends Activity implements SensorEventListener {
     private ValueCallback<Uri[]> picker;
     private String backup;
     private SensorManager sensorMgr;
+    private Sensor stepDetector;
     private Sensor accel;
     private boolean shaking = false;
     private long lastShakeMs = 0;
+    private long lastViolentMs = 0;
     private volatile boolean overLock = false;
 
     @Override
@@ -72,9 +75,12 @@ public class MainActivity extends Activity implements SensorEventListener {
         web.loadUrl("file:///android_asset/index.html");
 
         ReminderReceiver.createChannel((NotificationManager) getSystemService(NOTIFICATION_SERVICE));
-        if (Build.VERSION.SDK_INT >= 33) askNotifications();
+        askPermissions();
         sensorMgr = (SensorManager) getSystemService(SENSOR_SERVICE);
-        if (sensorMgr != null) accel = sensorMgr.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        if (sensorMgr != null) {
+            stepDetector = sensorMgr.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);
+            accel = sensorMgr.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        }
     }
 
     @Override
@@ -125,9 +131,16 @@ public class MainActivity extends Activity implements SensorEventListener {
         web.post(() -> web.evaluateJavascript(js, null));
     }
 
+    private boolean hasStepPermission() {
+        return Build.VERSION.SDK_INT < 29
+                || checkSelfPermission("android.permission.ACTIVITY_RECOGNITION") == PackageManager.PERMISSION_GRANTED;
+    }
+
     private void startShakeListener() {
-        if (shaking || sensorMgr == null || accel == null) return;
-        shaking = sensorMgr.registerListener(this, accel, SensorManager.SENSOR_DELAY_UI);
+        if (shaking || sensorMgr == null) return;
+        Sensor target = (stepDetector != null && hasStepPermission()) ? stepDetector : accel;
+        if (target == null) return;
+        shaking = sensorMgr.registerListener(this, target, SensorManager.SENSOR_DELAY_UI);
     }
 
     private void stopShakeListener() {
@@ -138,13 +151,26 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        if (!shaking || event.values.length < 3) return;
+        if (!shaking) return;
+        if (event.sensor.getType() == Sensor.TYPE_STEP_DETECTOR) {
+            if (event.values.length > 0 && event.values[0] > 0) {
+                if (web != null) web.post(() -> web.evaluateJavascript("window.onShakeStep&&window.onShakeStep()", null));
+            }
+            return;
+        }
+        if (event.values.length < 3) return;
         double mag = Math.sqrt(event.values[0] * event.values[0]
                 + event.values[1] * event.values[1]
                 + event.values[2] * event.values[2]);
         double delta = Math.abs(mag - SensorManager.GRAVITY_EARTH);
         long now = System.currentTimeMillis();
-        if (delta > 5.0 && now - lastShakeMs > 300) {
+        // Reject sharp hand-shaking spikes and enforce walking cadence on the accelerometer fallback.
+        if (delta > 11.0) {
+            lastViolentMs = now;
+            return;
+        }
+        if (now - lastViolentMs < 1500) return;
+        if (delta > 2.2 && now - lastShakeMs >= 400) {
             lastShakeMs = now;
             if (web != null) web.post(() -> web.evaluateJavascript("window.onShakeStep&&window.onShakeStep()", null));
         }
@@ -153,9 +179,30 @@ public class MainActivity extends Activity implements SensorEventListener {
     @Override
     public void onAccuracyChanged(Sensor sensor, int accuracy) { }
 
-    /** Activity.requestPermissions exists from Android 6. */
-    private void askNotifications() {
-        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 3);
+    /** Requests runtime permissions needed for notifications and step detection. */
+    private void askPermissions() {
+        java.util.ArrayList<String> req = new java.util.ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            req.add("android.permission.POST_NOTIFICATIONS");
+        }
+        if (Build.VERSION.SDK_INT >= 29
+                && checkSelfPermission("android.permission.ACTIVITY_RECOGNITION") != PackageManager.PERMISSION_GRANTED) {
+            req.add("android.permission.ACTIVITY_RECOGNITION");
+        }
+        if (!req.isEmpty()) requestPermissions(req.toArray(new String[0]), 3);
+        if (Build.VERSION.SDK_INT >= 34) {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            SharedPreferences p = getSharedPreferences("reminders", MODE_PRIVATE);
+            if (nm != null && !nm.canUseFullScreenIntent() && !p.getBoolean("askedFullScreen", false)) {
+                p.edit().putBoolean("askedFullScreen", true).apply();
+                Toast.makeText(this, "Enable full-screen notifications so alarms appear on your lock screen", Toast.LENGTH_LONG).show();
+                try {
+                    startActivity(new Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT",
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception ignored) { }
+            }
+        }
     }
 
     @Override
@@ -186,8 +233,12 @@ public class MainActivity extends Activity implements SensorEventListener {
 
         @JavascriptInterface
         public void setAlarmMode(boolean enabled) {
-            getApplicationContext().getSharedPreferences("reminders", MODE_PRIVATE)
-                    .edit().putBoolean("alarmMode", enabled).apply();
+            SharedPreferences p = getApplicationContext().getSharedPreferences("reminders", MODE_PRIVATE);
+            boolean prev = p.getBoolean("alarmMode", true);
+            if (prev != enabled) {
+                p.edit().putBoolean("alarmMode", enabled).apply();
+                Reminders.scheduleStored(getApplicationContext());
+            }
         }
 
         @JavascriptInterface
@@ -220,7 +271,7 @@ public class MainActivity extends Activity implements SensorEventListener {
 
         @JavascriptInterface
         public boolean canShake() {
-            return accel != null;
+            return stepDetector != null || accel != null;
         }
 
         @JavascriptInterface

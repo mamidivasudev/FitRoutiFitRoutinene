@@ -30,13 +30,15 @@ final class Reminders {
 
     static synchronized void scheduleStored(Context c) {
         SharedPreferences p = c.getSharedPreferences("reminders", Context.MODE_PRIVATE);
+        boolean alarmMode = p.getBoolean("alarmMode", true);
         try {
             JSONArray list = new JSONArray(p.getString("list", "[]"));
             for (int i = 0; i < list.length(); i++) {
                 JSONObject o = list.getJSONObject(i);
                 long at = o.getLong("at");
                 if (at > System.currentTimeMillis()) {
-                    set(c, i, at, o.getString("title"), o.optString("task"), o.optString("date"), o.optBoolean("loud", true));
+                    boolean loud = o.optBoolean("loud", true);
+                    set(c, i, at, o.getString("title"), o.optString("task"), o.optString("date"), loud, alarmMode && loud);
                 }
             }
         } catch (Exception ignored) {
@@ -45,12 +47,27 @@ final class Reminders {
     }
 
     static void set(Context c, int id, long at, String title, String task, String date, boolean loud) {
+        boolean alarmMode = c.getSharedPreferences("reminders", Context.MODE_PRIVATE).getBoolean("alarmMode", true);
+        set(c, id, at, title, task, date, loud, alarmMode && loud);
+    }
+
+    static void set(Context c, int id, long at, String title, String task, String date, boolean loud, boolean asAlarmClock) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         PendingIntent pi = pending(c, id, title, task, date, loud);
         try {
-            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            if (asAlarmClock) {
+                PendingIntent show = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class),
+                        PendingIntent.FLAG_UPDATE_CURRENT | IMMUTABLE);
+                am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), pi);
+            } else {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            }
         } catch (SecurityException e) { // exact alarms not allowed: may ring late
-            am.set(AlarmManager.RTC_WAKEUP, at, pi);
+            try {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            } catch (SecurityException ignored) {
+                am.set(AlarmManager.RTC_WAKEUP, at, pi);
+            }
         }
     }
 

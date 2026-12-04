@@ -133,6 +133,12 @@ dialog{border:0;border-radius:18px;padding:14px;width:min(420px,92vw);max-height
 .mbadge{padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid #d5e2db;background:#f4f7f5;color:#8aa096}
 .mbadge.on{background:#e4f5eb;border-color:#8ed0aa;color:#0d6b47}
 svg{width:100%;height:auto}
+.daydone-card{padding:10px 12px;margin:7px 0;background:#fff;border:1px solid var(--bd);border-radius:16px;box-shadow:0 2px 8px rgba(13,107,71,.05);transition:background .25s,border-color .25s}
+.daydone-card.on{background:#eaf7ef;border-color:#9fd8b5}
+.daydone-head{text-align:center;font-size:12.5px;font-weight:800;letter-spacing:.4px;color:#0d6b47;background:#eef8f2;border:1px solid #d4eadc;border-radius:10px;padding:4px 10px;margin-bottom:8px}
+.daydone-card.on .daydone-head{background:#d7f0e0;border-color:#9fd8b5}
+.daydone-btn{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:2px solid #9bb8aa;background:#fff;display:grid;place-items:center;font-size:16px;font-weight:800;color:transparent;flex:none;transition:transform .18s,background .2s,border-color .2s}
+.daydone-card.on .daydone-btn{background:var(--g);border-color:var(--g);color:#fff;transform:scale(1.06)}
 </style>
 </head>
 <body>
@@ -181,7 +187,7 @@ const clock=n=>{n=((n%1440)+1440)%1440;return String(n/60|0).padStart(2,'0')+':'
 const nice=t=>{const n=mins(t);return((n/60|0)%12||12)+':'+String(n%60).padStart(2,'0')+(n<720?' AM':' PM')};
 function build(d,o){
   const list=o.food==='veg'?VEG:MENUS,m=list[(d-1)%list.length],w=o.walk||Math.min(30,15+5*Math.floor((d-1)/7));
-  const up=mins(o.wake),a=mins(o.eat),b=mins(o.fast),end=mins(o.sleep),gap=b-a;
+  const up=mins(o.wake),a=mins(o.eat),b=mins(o.fast),endRaw=mins(o.sleep),end=endRaw<=up?endRaw+1440:endRaw,gap=b-a;
   const items=[[up,'Wake up + 1 glass warm water'],[up+15,'Black coffee / Green tea / Lemon water (no sugar / no milk)'],[up+30,'Morning Walking ('+w+' min)'],[up+30+w,'Light Exercise / Strength Training ('+w+' min)'],[up+30+2*w,'Stretching / Yoga (10 min)'],[up+40+2*w,'Drink 1 glass water (after exercise)'],
     [a,'Meal 1 (Break Your Fast): '+m[0]],[a+Math.round(gap*.5),'Meal 2 (Main Meal): '+m[1]],[b-30,'Meal 3 (Light Dinner): '+m[2]],[b,'Start Fasting (no calories after this time)'],[b+30,'Evening Walking ('+w+' min)'],[b+35+w,'Drink 1 glass water (after evening walking)'],[end,'Sleep (7–8 hours)']];
   // A water reminder about every 2 hours, kept clear of other activities.
@@ -201,7 +207,7 @@ function normalize(x){
   const tasks=list=>(Array.isArray(list)?list:[]).filter(t=>t&&/^\d\d:\d\d$/.test(t.time)&&t.name).map(t=>({id:String(t.id||uid()),time:t.time,name:String(t.name),...(t.notify===false?{notify:false}:{})}));
   const plans={},logs={};
   for(const [k,v] of Object.entries(obj(x.plans)))plans[k]=tasks(v);
-  for(const [k,v] of Object.entries(obj(x.logs)))logs[k]={done:obj(v?.done),water:Number(v?.water)||0,mood:v?.mood?String(v.mood):'',steps:Array.isArray(v?.steps)?v.steps.filter(x=>x&&+x.count>0).map(x=>({id:String(x.id||uid()),count:+x.count,at:Number(x.at)||Date.now()})):[]};
+  for(const [k,v] of Object.entries(obj(x.logs)))logs[k]={done:obj(v?.done),water:Number(v?.water)||0,mood:v?.mood?String(v.mood):'',dayDone:!!v?.dayDone,steps:Array.isArray(v?.steps)?v.steps.filter(x=>x&&+x.count>0).map(x=>({id:String(x.id||uid()),count:+x.count,at:Number(x.at)||Date.now()})):[]};
   const mission=Object.assign({},base.mission,obj(x.mission));
   if(x.missionVer!==4)mission.noStop=false;
   return Object.assign(x,{profile:p,plans,logs,archive:obj(x.archive),weights:(Array.isArray(x.weights)?x.weights:[]).filter(w=>w&&w.date&&w.kg),mission,missionVer:4,planVer:4,pin:String(x.pin||base.pin),lastBackup:/^\d{4}-\d\d-\d\d$/.test(x.lastBackup)?x.lastBackup:p.start});
@@ -238,11 +244,12 @@ const isLoud=n=>!isWater(n)&&/wake|meal|walk|exercise|strength/i.test(n);
 function reminders(){
   const out=[],now=Date.now(),first=dayNow();
   if(s.remind!==false&&!finished()){
+    const o=opts(),up=mins(o.wake),slp=mins(o.sleep),overnight=slp<=up;
     for(let d=first;d<=Math.min(s.profile.duration,first+14);d++){
-      const base=dateKey(d),done=s.logs[d]?.done||{},dayTasks=s.plans[d]||build(d,opts());
+      const base=dateKey(d),done=s.logs[d]?.done||{},dayTasks=s.plans[d]||build(d,o);
       for(const t of dayTasks){
-        const at=new Date(base+'T'+t.time+':00').getTime();
-        if(t.notify!==false&&at>now&&at<now+14*864e5&&!done[t.id])out.push({at,title:t.name,task:t.id,date:base,loud:!isWater(t.name)&&((s.mission?.allLoud!==false)||isLoud(t.name))});
+        const tm=mins(t.time),at=new Date(base+'T'+t.time+':00').getTime()+(overnight&&tm<=slp?864e5:0);
+        if(t.notify!==false&&at>now&&at<now+14*864e5&&!done[t.id])out.push({at,title:t.name,task:t.id,date:base,loud:(s.mission?.allLoud!==false)||isLoud(t.name)});
       }
       if(s.mission?.stepsAlarm!==false){
         const sg=s.profile.stepsGoal||8000,stepsDone=(s.logs[d]?.steps||[]).reduce((sum,x)=>sum+x.count,0),stepsLeft=sg-stepsDone;
@@ -327,6 +334,13 @@ function todayView(){
   </div>
   ${next?`<div class="card" style="background:#fff8e6;border:1.5px solid #efd588;padding:10px 12px;margin:8px 0;cursor:pointer" onclick="if(!event.target.closest('[data-a]'))jumpTo('${esc(next.id)}')"><div class="row between"><div class="row" style="gap:8px;min-width:0"><span class="tpill">${nice(next.time)}</span><span class="emo">${iconOf(next.name)}</span><div style="min-width:0"><div style="font-size:10.5px;font-weight:700;color:#9a6b00">⏰ NEXT ACTIVITY · Tap to view</div><div style="font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(splitName(next.name)[0])}</div></div></div>${btn('tick','✓','chk',`data-id="${esc(next.id)}" aria-label="Mark next done"`)}</div></div>`
   :(day===dayNow()&&n===a.length&&n?`<div class="card" style="background:#eaf7ef;border-color:#bfe3cc;padding:10px 12px;margin:8px 0;text-align:center;font-weight:700;color:#0d6b47">🎉 All activities done for today!</div>`:'')}
+  ${(()=>{const dk=dateKey(day),wd=dk?new Date(dk+'T12:00').toLocaleDateString('en-US',{weekday:'long'}):'',dd=!!l.dayDone;return `<div class="daydone-card ${dd?'on':''}">
+    <div class="daydone-head">🌟 TODAY'S COMPLETION</div>
+    <div class="row between" style="gap:10px">
+      <div><div style="font-size:13.5px;font-weight:700;color:var(--tx)">📅 ${esc(wd)}${dk?', '+esc(fmtDate(dk)):''} <span class="muted" style="font-weight:600">· Day ${day}</span></div><div class="muted" style="margin-top:2px">${dd?'🎉 Day marked completed! Great job!':'Tap the check mark once you finish your day'}</div></div>
+      ${btn('dayDone','✓','daydone-btn',`aria-pressed="${dd}" aria-label="Mark day completed"`)}
+    </div>
+  </div>`})()}
   <div class="two-col">
     <div class="card"><div class="row between"><h2 style="margin:0">💧 Water Intake</h2><span class="muted"><b>${l.water} / ${g}</b> (${liters} L)</span></div>
       <div class="glasses">${Array.from({length:Math.min(20,Math.max(g,l.water))},(_,i)=>btn('water',`${i<waterActs.length?`<i class="wdot" title="${nice(waterActs[i].time)}"></i>`:''}<span class="ic">${i<l.water?'💧':'🥛'}</span><span>${i+1}${i<l.water?' ✓':''}</span>${i<waterActs.length?`<small class="wtime">${nice(waterActs[i].time)}</small>`:''}`,'glass'+(i<l.water?' on':''),`data-n="${i+1}" data-wid="${i<waterActs.length?esc(waterActs[i].id):''}" onpointerdown="wPressStart(this)" onpointerup="wPressEnd()" onpointercancel="wPressEnd()" oncontextmenu="return false" aria-label="${i+1} glasses"`)).join('')}</div>
@@ -460,8 +474,8 @@ function settingsView(){
     ].map(([l,v])=>`<div class="p-stat" style="text-align:left;padding:8px 10px"><small>${l}</small><b>${esc(v)}</b></div>`).join('')}</div>`}
     <div class="tog-row" style="margin-top:10px"><span>🎯 Target Weight Flying Banner</span>${btn('flyTog',s.fly!==false?'On':'Off','tog-pill'+(s.fly!==false?' on':''))}</div>
   ${editProf?'</form>':'</div>'}
-  ${app?`<div class="card"><h2>🔔 Reminders</h2><div class="muted" style="margin-bottom:10px">Set alerts and notifications to stay on track · <b>${s.remind!==false?'On':'Off'}</b> (${s.alarm!==false?'Continuous alarm 60s':'Single chime'})</div>
-    <div class="row wrap">${btn('remind',s.remind!==false?'🔔 Turn Off':'🔔 Turn On','primary')}${btn('alarm',s.alarm!==false?'Use Single Chime':'Use Continuous Alarm')}${btn('test','⏱️ Test Reminder (10s)')}</div>
+  ${app?`<div class="card"><div class="row between" style="margin-bottom:4px"><h2 style="margin:0">🔔 Reminders</h2>${btn('remind',s.remind!==false?'On':'Off','tog-pill'+(s.remind!==false?' on':''))}</div><div class="muted" style="margin-bottom:10px">Set alerts and notifications to stay on track · <b>${s.remind!==false?'On':'Off'}</b> (${s.alarm!==false?'Continuous alarm 60s':'Single chime'})</div>
+    <div class="row wrap">${btn('alarm',s.alarm!==false?'Use Single Chime':'Use Continuous Alarm')}${btn('test','⏱️ Test Reminder (10s)')}</div>
     ${btn('perm','<span>⚙️ Phone Notification Settings</span><span>›</span>','link-row')}
     ${btn('chgPin','<span>🔐 Change Security Key</span><span>›</span>','link-row')}
     <div class="row between" style="margin-top:12px"><div><div style="font-weight:700;font-size:13.5px">🛡️ Anti-Lazy Alarm Missions</div><div class="muted">Require challenges before stopping the alarm</div></div>${(()=>{const on=['noStop','shake','math','hold','nag'].some(k=>s.mission[k]);return btn('mtogAll',on?'All On':'All Off','tog-pill'+(on?' on':''))})()}</div>
@@ -470,7 +484,7 @@ function settingsView(){
       ['stepsAlarm','👟 Steps Goal Alarm (15m after dinner)'],
       ['pastLock','⏳ Lock Past Activities (15m grace)'],
       ['noStop','🚫 Hide Notification Stop Button'],
-      ['shake','📱 Shake / Move Mission (15x)'],
+      ['shake','🚶 Walk / Step Mission (15 steps)'],
       ['math','🧮 Math Challenge'],
       ['hold','👆 3-Second Hold Confirmation'],
       ['nag','🔁 Nag Mode (Re-ring every 2m)']
@@ -594,6 +608,7 @@ const actions={
   alarm:()=>askPin('Alarm Mode Lock',()=>{s.alarm=s.alarm===false}),
   flyTog:()=>s.fly=s.fly===false,
   mood:b=>{const m=b.dataset.m;log().mood=log().mood===m?'':m},
+  dayDone:b=>{const L=log();L.dayDone=!L.dayDone;if(L.dayDone){burstCrackers(b);toast('🎉 Day completed! Great job!')}},
   bkLater:()=>{s.lastBackup=today();toast('Backup reminder snoozed for 7 days')},
   mtog:b=>{const k=b.dataset.k;askPin('Mission Lock',()=>{s.mission[k]=(k==='allLoud'||k==='stepsAlarm')?s.mission[k]===false:!s.mission[k]})},
   mtogAll:()=>askPin('All Missions Lock',()=>{const on=!['noStop','shake','math','hold','nag'].some(k=>s.mission[k]);for(const k of ['noStop','shake','math','hold','nag'])s.mission[k]=on}),
@@ -645,7 +660,7 @@ let mState=null,holdTmr=null,holdPct=0;
 function openMission(title,taskId,waterN){
   const m=s.mission||{};
   if(!taskId&&!waterN&&!m.noStop&&!m.shake&&!m.math&&!m.hold){app?.stopAlarm?.();return}
-  if(mState&&mState.open&&(taskId||waterN||!(mState.taskId||mState.waterN)))return;
+  if(mState&&mState.open&&(taskId||waterN||(!(mState.taskId||mState.waterN)&&(title||'FitRoutine Alarm')===mState.title)))return;
   $('splash')?.remove();
   const op=Math.floor(Math.random()*3),R=n=>1+Math.floor(Math.random()*n);
   let q,ans;if(op===0){const x=R(20),y=R(10);q=`${x} × ${y}`;ans=x*y}else if(op===1){const x=R(99),y=R(99),a=Math.max(x,y),b=Math.min(x,y);q=`${a} − ${b}`;ans=a-b}else{const a=R(99),b=R(99);q=`${a} + ${b}`;ans=a+b}
@@ -662,7 +677,7 @@ function renderMission(){
   el.innerHTML=`<div class="m-card">
     <div class="row between"><div style="font-size:12px;font-weight:700;color:#0d6b47">${mState.waterN?'💧 LOG WATER':mState.taskId?'✅ COMPLETE ACTIVITY':'⏰ ALARM RINGING'}</div>${isTask?`<button type="button" class="icon-btn" onclick="cancelMission()" aria-label="Cancel">✕</button>`:''}</div>
     <h2 style="margin:4px 0 10px">${esc(mState.title)}</h2>
-    ${m.shake?`<div id="shakeStep" class="m-step ${shakeOk?'ok':''}"><b>Shake / Move your phone (<span id="shakeN">${Math.min(mState.shakes,mState.shakeNeed)}</span> / ${mState.shakeNeed})</b><div class="m-bar"><i style="width:${Math.min(100,mState.shakes/mState.shakeNeed*100)}%"></i></div></div>`:''}
+    ${m.shake?`<div id="shakeStep" class="m-step ${shakeOk?'ok':''}"><b>Walk ${mState.shakeNeed} steps (<span id="shakeN">${Math.min(mState.shakes,mState.shakeNeed)}</span> / ${mState.shakeNeed})</b><div class="m-bar"><i style="width:${Math.min(100,mState.shakes/mState.shakeNeed*100)}%"></i></div></div>`:''}
     ${m.math?`<div class="m-step ${mState.mathOk?'ok':''}"><b>Solve: ${mState.q} = ?</b>${mState.mathOk?' <span style="color:#0d6b47">✓ Solved</span>':`<div class="row" style="margin-top:6px"><input id="mAns" type="number" inputmode="numeric" placeholder="Answer"><button type="button" class="primary" onclick="checkMath()">Check</button></div>`}</div>`:''}
     ${m.hold?`<div class="m-step ${mState.holdOk?'ok':''}"><b>${mState.holdOk?'✓ Confirmed!':'Hold button for 3 seconds to confirm'}</b>${mState.holdOk?'':`<button type="button" class="hold-btn" style="margin-top:8px" onpointerdown="startHold()" onpointerup="endHold()" onpointercancel="endHold()" onpointerleave="endHold()"><i id="hBar" style="width:${holdPct}%"></i><span>Hold "I Did It" (3s)</span></button>`}</div>`:''}
     <button type="button" id="mDone" class="primary pill-btn" style="margin-top:10px;opacity:${ready?1:.45}" ${ready?'':'disabled'} onclick="finishMission()">${ready?(mState.waterN?'✓ Save Water':mState.taskId?'✓ Mark Activity Done':'✓ Stop Alarm & Mark Done'):'Complete challenge above'}</button>
@@ -699,9 +714,37 @@ window.finishMission=()=>{
     render();toast('Great job! Alarm stopped.');
   }
 };
+function burstCrackers(el){
+  const c=document.createElement('canvas');
+  c.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:999';
+  const dpr=window.devicePixelRatio||1,W=innerWidth,H=innerHeight;
+  c.width=W*dpr;c.height=H*dpr;document.body.appendChild(c);
+  const ctx=c.getContext('2d');ctx.scale(dpr,dpr);
+  const r=el?.getBoundingClientRect?.(),ox=r?r.left+r.width/2:W/2,oy=r?r.top+r.height/2:H/2;
+  const cols=['#16a34a','#f59e0b','#ef4444','#3b82f6','#ec4899','#a855f7','#fde047','#22d3ee'];
+  const pts=[];
+  const addBurst=(bx,by,n,spd)=>{for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=(0.35+Math.random()*0.85)*spd;pts.push({x:bx,y:by,vx:Math.cos(a)*v,vy:Math.sin(a)*v-2.2,sz:4+Math.random()*5,col:cols[i%cols.length],rot:Math.random()*6.28,vr:(Math.random()-.5)*0.28,life:1,rect:i%3!==0})}};
+  addBurst(ox,oy,55,7.5);
+  setTimeout(()=>addBurst(W*0.28,H*0.32,36,6.5),140);
+  setTimeout(()=>addBurst(W*0.72,H*0.28,36,6.5),260);
+  let last=performance.now();
+  (function frame(now){
+    const dt=Math.min(32,now-last)/16;last=now;
+    ctx.clearRect(0,0,W,H);
+    let alive=false;
+    for(const p of pts){
+      p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=0.22*dt;p.vx*=0.985;p.rot+=p.vr*dt;p.life-=0.014*dt;
+      if(p.life<=0)continue;
+      alive=true;ctx.save();ctx.globalAlpha=Math.max(0,p.life);ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.fillStyle=p.col;
+      if(p.rect)ctx.fillRect(-p.sz/2,-p.sz/4,p.sz,p.sz*0.55);else{ctx.beginPath();ctx.arc(0,0,p.sz/2.3,0,Math.PI*2);ctx.fill()}
+      ctx.restore();
+    }
+    if(alive||pts.length<100)requestAnimationFrame(frame);else c.remove();
+  })(last);
+}
 window.onAlarmState=(ringing,title)=>{if(ringing)openMission(title);else if(mState&&!mState.taskId&&!mState.waterN){mState=null;$('mission').hidden=true;app?.stopShake?.()}};
 if(app?.isAlarmRinging?.())openMission(app.getAlarmTitle?.());
-setInterval(()=>{if(app?.isAlarmRinging?.()&&(!mState||!mState.open))openMission(app.getAlarmTitle?.())},1200);
+setInterval(()=>{const r=!!app?.isAlarmRinging?.();if(r){const t=app.getAlarmTitle?.()||'FitRoutine Alarm';if(!mState||!mState.open||(!mState.taskId&&!mState.waterN&&mState.title!==t))openMission(t)}else if(mState&&mState.open&&!mState.taskId&&!mState.waterN){mState=null;$('mission').hidden=true;app?.stopShake?.()}},1200);
 setInterval(()=>{const el=$('wtTick');if(!el||document.hidden)return;const wt=windowTimer();if(String(wt.eating?1:0)!==el.dataset.eat)render();else el.textContent=wt.txt},1000);
 let typing=false;
 document.addEventListener('input',e=>{if($('view').contains(e.target))typing=true});
